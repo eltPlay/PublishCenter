@@ -80,7 +80,34 @@ flowchart LR
 
 补发数量用于解释总完成量，不用于改写计划内完成率；平台发布量也不与上述计划名额直接相加或相减。
 
-> 看板截图：当前未附。后续只使用彻底脱敏的演示数据生成看板，再补入 `docs/` 并在此引用；不会使用含真实客户名称或当前运行数据的已部署页面截图，也不以设计稿或伪造图表替代真实截图。
+## 看板界面预览
+
+下方截图由专门构造的演示数据生成，**全部虚构**：企业名称为「示例企业A–E」，主机为 `DESKTOP-DEMO01`，relay 为 `demo-relay.local`。截图仅用于展示桌面端与移动端的信息布局，不代表真实客户或实时运行状态，也与上文 2026-12-11 的对账快照无关。
+
+### 桌面端
+
+**深色主题** · [查看原图](docs/screenshots/dashboard-dark-1440w.png)
+
+<a href="docs/screenshots/dashboard-dark-1440w.png">
+  <img src="docs/screenshots/dashboard-dark-1440w.png" alt="发布中心看板桌面端深色主题完整长图，演示数据全部虚构" width="760">
+</a>
+
+*图：桌面端深色主题看板；演示数据，全部虚构。*
+
+**浅色主题** · [查看原图](docs/screenshots/dashboard-light-1440w.png)
+
+<a href="docs/screenshots/dashboard-light-1440w.png">
+  <img src="docs/screenshots/dashboard-light-1440w.png" alt="发布中心看板桌面端浅色主题完整长图，演示数据全部虚构" width="760">
+</a>
+
+*图：桌面端浅色主题看板；演示数据，全部虚构。*
+
+### 移动端完整长图
+
+为避免长图占据过多版面，移动端不在 README 中直接展开。以下原图同样使用虚构演示数据，点击文件名查看：
+
+- [深色主题 · 390px 宽](docs/screenshots/dashboard-dark-390w.png)
+- [浅色主题 · 390px 宽](docs/screenshots/dashboard-light-390w.png)
 
 ## 技术栈
 
@@ -120,6 +147,8 @@ flowchart LR
 │  │  └─ parsers/               # 进度、台账、对账、配额、日志和看板解析器
 │  ├─ public/                   # 无构建步骤的状态台前端
 │  └─ test/                     # 测试与独立脱敏夹具
+├─ docs/
+│  └─ screenshots/              # 看板展示截图（虚构演示数据）
 └─ README.md
 ```
 
@@ -196,7 +225,7 @@ node publish-pipeline/scripts/check_public_snapshot_pii.js --root .
 
 ## 脱敏与安全说明
 
-- 本次 README 未附看板截图；后续如补充，只会使用彻底脱敏的演示数据生成并放入 `docs/`，不使用含真实客户名称或当前运行数据的已部署页面。README 与后续截图均不写入内部地址、平台账号、凭据、Cookie 值、本机用户目录或运行环境路径；示例主体统一使用「示例企业」等中性名称，架构图中的机器以「客户A机 / 客户B机」表示。
+- README 看板预览中的四张截图均由专门构造的演示数据生成，演示数据全部虚构，不使用含真实客户名称或当前运行数据的已部署页面。README 与截图均不写入内部地址、平台账号、凭据、Cookie 值、本机用户目录或运行环境路径；示例主体统一使用「示例企业」等中性名称，架构图中的机器以「客户A机 / 客户B机」表示。
 - 真实稿件与配图、浏览器 profile、授权状态、真实运行日志、进度与业务台账未包含在公开快照中；仓库保留的是明确用于测试的脱敏夹具。部分企业专属模块、内部任务书和部署配置也已裁剪。
 - 状态台只有 GET / HEAD，没有下发、重试、授权或修改接口；JSON 数据源采用固定白名单，日志文件名和静态资源路径均受约束，输出前还会对 URL、Cookie、Authorization、Bearer 和签名参数做脱敏。
 - 若发现可能的遗漏，请通过仓库 issue 私下或谨慎报告，不要在公开评论中粘贴任何敏感值。
