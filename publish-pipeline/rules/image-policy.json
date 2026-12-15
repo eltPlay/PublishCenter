@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "review": {
+    "defaultStatus": "pending",
+    "legacyStatus": "legacy_approved",
+    "autoPickStatuses": ["approved", "legacy_approved"],
+    "manualBlockStatuses": ["blocked", "needs_review"],
+    "manualPending": "warn"
+  },
+  "similarity": {
+    "maxDistance": 9,
+    "missingIndex": "warn"
+  },
+  "enterprises": {
+    "示例企业D": { "baseline": true },
+    "示例企业A": { "baseline": true },
+    "示例企业A1": { "baseline": true },
+    "示例企业A2": { "baseline": true },
+    "示例企业A3": { "baseline": true },
+    "示例企业A4": { "baseline": true },
+    "示例企业B": { "baseline": true },
+    "示例企业E": { "baseline": true },
+    "示例企业F": {
+      "baseline": true,
+      "targets": {
+        "geo_media": {
+          "legacyMode": "hidden_list",
+          "manualPending": "warn",
+          "description": "第三方媒体自动选图只认审核记录或媒体稿配图.隐晦可用；禁用清单永远优先于历史通过。"
+        }
+      },
+      "mediaRules": {},
+      "platformRules": {}
+    }
+  }
+}

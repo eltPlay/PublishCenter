@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>发布中心 · 只读状态台</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+  <div id="app" v-cloak>
+    <header class="app-header">
+      <div class="app-header-inner">
+        <div class="brand">
+          <div class="brand-mark">PC</div>
+          <div class="brand-text">
+            <h1>发布中心 · 只读状态台</h1>
+            <p>公司机单机数据 · 只读展示 · 不写 progress / 台账 / 日志</p>
+          </div>
+        </div>
+        <div class="header-meta">
+          <span class="meta-chip">{{ machineLabel }}</span>
+          <span class="meta-chip" v-if="generatedAt">数据时间 {{ fmtTime(generatedAt) }}</span>
+          <label class="switch">
+            <input type="checkbox" v-model="autoRefresh" name="auto-refresh"> 30s 自动刷新
+          </label>
+          <button class="btn btn-sm" type="button" @click="refreshCurrent(true)" :disabled="loading">
+            {{ loading ? '刷新中…' : '刷新' }}
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="app-nav">
+      <div class="app-nav-inner">
+        <nav class="tabs" aria-label="页面切换">
+          <button
+            v-for="tab in tabs"
+            :key="tab.id"
+            type="button"
+            :class="['tab', { active: activeTab === tab.id }]"
+            @click="switchTab(tab.id)"
+          >
+            {{ tab.label }}
+            <span v-if="tab.id === 'failures' && failureBadge" class="tab-badge">{{ failureBadge }}</span>
+          </button>
+        </nav>
+        <span class="nav-note">单机只读 · 非三机聚合</span>
+      </div>
+    </div>
+
+    <main class="content">
+      <div class="notice-stack" v-if="error || sourceIssues.length">
+        <div v-if="error" class="alert alert-error">
+          <span>{{ error }}</span>
+          <button type="button" class="link-btn" @click="error = ''">关闭</button>
+        </div>
+        <div v-if="sourceIssues.length" class="alert alert-warn">
+          数据源提示：{{ sourceIssues.join('；') }}
+        </div>
+      </div>
+
+      <!-- 总览 -->
+      <section v-show="activeTab === 'overview'" class="page">
+        <div class="page-head">
+          <div>
+            <h2>总览</h2>
+            <p>公司机本地数据快照 · 单机只读，不聚合其它机器</p>
+          </div>
+          <div class="page-head-side" v-if="overview">
+            <span>任务组 <strong>{{ num(overview.progress.batches) }}</strong></span>
+            <span>条目 <strong>{{ num(overview.progress.total) }}</strong></span>
+            <span>最近更新 <strong>{{ fmtDateTime(overview.progress.latestIso) }}</strong></span>
+          </div>
+        </div>
+
+        <template v-if="overview">
+          <div class="grid-12 stat-grid">
+            <div class="card stat col-3">
+              <span class="stat-label">今日完成</span>
+              <strong class="stat-value tone-ok">{{ num(overview.progress.today.byStatus.done) }}</strong>
+              <span class="stat-sub">{{ overview.progress.today.date }} · 今日条目 {{ overview.progress.today.total }}</span>
+            </div>
+            <div class="card stat col-3">
+              <span class="stat-label">失败</span>
+              <strong class="stat-value tone-bad">{{ num(overview.failures.counts.failed) }}</strong>
+              <span class="stat-sub">历史累计 · 见「失败与重试」</span>
+            </div>
+            <div class="card stat col-3">
+              <span class="stat-label">待重试</span>
+              <strong class="stat-value tone-warn">{{ num(overview.failures.counts.retry) }}</strong>
+              <span class="stat-sub">含早期测试条目，按时间倒序</span>
+            </div>
+            <div class="card stat col-3">
+              <span class="stat-label">阻断</span>
+              <strong class="stat-value tone-bad">{{ num(overview.failures.counts.blocked) }}</strong>
+              <span class="stat-sub">blocked 状态</span>
+            </div>
+          </div>
+
+          <div class="board-strip" v-if="overview.dashboard && overview.dashboard.latest">
+            <div class="board-strip-main">
+              <span class="board-strip-label">最近每日看板</span>
+              <strong>{{ overview.dashboard.latest.date }}</strong>
+              <span v-if="overview.dashboard.latest.metrics" :class="['badge', overallClass(overview.dashboard.latest.metrics.overallLevel)]">
+                {{ overview.dashboard.latest.metrics.overallLabel || overview.dashboard.latest.metrics.overallLevel }}
+              </span>
+              <span v-if="overview.dashboard.latest.metrics" class="muted small">
+                创作 {{ num(overview.dashboard.latest.metrics.created) }} · 发布 {{ num(overview.dashboard.latest.metrics.published) }} · 失败 {{ num(overview.dashboard.latest.metrics.failed) }}
+              </span>
+              <span v-else class="muted small">{{ overview.dashboard.latest.fileName }}</span>
+              <span class="muted small">最近 14 天缺失 {{ overview.dashboard.missingRecent }} 天</span>
+            </div>
+            <div class="board-strip-actions">
+              <button class="btn btn-sm" type="button" @click="openOverviewDashboard">预览最近看板</button>
+              <button class="btn btn-sm" type="button" @click="switchTab('dashboards')">全部看板</button>
+            </div>
+          </div>
+
+          <div class="grid-12">
+            <section class="card col-7">
+              <div class="card-head">
+                <div>
+                  <h3>今日运行台账</h3>
+                  <p>daily-run-log*.json · 多本台账合并</p>
+                </div>
+                <span class="card-sub">{{ overview.dailyRuns.today }}</span>
+              </div>
+              <div v-if="overview.dailyRuns.todayRuns.length" class="table-scroll">
+                <table class="table">
+                  <colgroup>
+                    <col class="w-120"><col class="w-160"><col class="w-120"><col><col class="w-160">
+                  </colgroup>
+                  <thead>
+                    <tr><th>来源</th><th>客户</th><th>状态</th><th>说明</th><th>时间</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr
+                      v-for="run in overview.dailyRuns.todayRuns"
+                      :key="run.ledgerId + run.at + run.customer"
+                      class="clickable"
+                      tabindex="0"
+                      @click="openRunDrawer(run)"
+                      @keydown.enter="openRunDrawer(run)"
+                    >
+                      <td class="nowrap">{{ run.ledgerLabel }}</td>
+                      <td class="nowrap">{{ run.customer }}</td>
+                      <td><span :class="['badge', runStatusClass(run.status)]">{{ runStatusText(run.status) }}</span></td>
+                      <td class="note-cell"><span class="clamp-2" :title="run.note">{{ run.note || '—' }}</span></td>
+                      <td class="nowrap muted">{{ run.at }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div v-else class="state">
+                今天（{{ overview.dailyRuns.today }}）还没有台账行。
+                <template v-if="overview.dailyRuns.recent.length">
+                  最近一条：{{ overview.dailyRuns.recent[0].date }} · {{ overview.dailyRuns.recent[0].ledgerLabel }} ·
+                  <span :class="['badge', runStatusClass(overview.dailyRuns.recent[0].status)]">{{ runStatusText(overview.dailyRuns.recent[0].status) }}</span>
+                </template>
+              </div>
+            </section>
+
+            <section class="card col-5">
+              <div class="card-head">
+                <div>
+                  <h3>影子对账 · 最近结论</h3>
+                  <p>shadow-ledger.json</p>
+                </div>
+                <span :class="['badge', overview.shadow.latest ? verdictClass(overview.shadow.latest.verdict) : 'badge-muted']" v-if="overview.shadow.latest">
+                  {{ overview.shadow.latest.verdict }}
+                </span>
+              </div>
+              <div v-if="overview.shadow.latest" class="shadow-body">
+                <div class="shadow-headline">
+                  <strong>{{ overview.shadow.latest.date }}</strong>
+                  <span class="muted">门禁 {{ overview.shadow.latest.gates.ok ? '通过' : '未通过' }} · {{ overview.shadow.latest.gates.total }} 项</span>
+                </div>
+                <div class="muted small">
+                  节次 {{ overview.shadow.latest.sectionsTotal }} · 检查于 {{ fmtDateTime(overview.shadow.latest.checkedAt) }}
+                </div>
+                <div v-if="overview.shadow.latest.gates.failedCount" class="mini-list">
+                  <div class="mini-title">失败门禁</div>
+                  <div v-for="gate in overview.shadow.latest.gates.failed" :key="gate" class="mini-row mono">{{ gate }}</div>
+                </div>
+                <div v-if="overview.shadow.latest.mismatches.length" class="mini-list">
+                  <div class="mini-title">偏差节次（前 {{ overview.shadow.latest.mismatches.length }} 条）</div>
+                  <div v-for="item in overview.shadow.latest.mismatches" :key="item.id" class="mini-row">
+                    <span :class="['badge', verdictClass(item.verdict)]">{{ item.verdict }}</span>
+                    <span class="mono">{{ item.id }}</span>
+                    <span class="muted">
+                      计划 {{ item.planned == null ? '—' : item.planned }} / 实际 {{ item.actual == null ? '—' : item.actual }}{{ item.unit }}
+                    </span>
+                  </div>
+                </div>
+                <div v-else class="state state-inline">最近对账没有偏差节次。</div>
+                <div class="muted small">账本共 {{ overview.shadow.totalDays }} 天 · updated {{ overview.shadow.updatedAt || '—' }}</div>
+              </div>
+              <div v-else class="state">暂无对账账本数据。</div>
+            </section>
+
+            <section class="card col-12">
+              <div class="card-head">
+                <div>
+                  <h3>数据源健康</h3>
+                  <p>只读解析 · 文件变化即时生效</p>
+                </div>
+                <span class="card-sub">13 个 JSON 源 + 运行日志</span>
+              </div>
+              <div class="table-scroll">
+                <table class="table compact">
+                  <colgroup>
+                    <col class="w-200"><col><col class="w-110"><col class="w-90"><col class="w-150">
+                  </colgroup>
+                  <thead>
+                    <tr><th>数据源</th><th>文件</th><th>状态</th><th class="num">条数</th><th>mtime</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="source in overview.sources" :key="source.id">
+                      <td class="nowrap">{{ source.label }}<span v-if="source.required" class="req-mark">必需</span></td>
+                      <td class="mono small">{{ source.file }}</td>
+                      <td>
+                        <span :class="['badge', source.exists && source.jsonOk ? 'badge-ok' : (source.required ? 'badge-bad' : 'badge-muted')]">
+                          {{ source.exists ? (source.jsonOk ? 'OK' : '解析失败') : '缺失' }}
+                        </span>
+                      </td>
+                      <td class="num">{{ source.jsonOk ? num(source.count) : '—' }}</td>
+                      <td class="muted nowrap">{{ fmtDateTime(source.mtime) }}</td>
+                    </tr>
+                    <tr>
+                      <td class="nowrap">近期运行日志</td>
+                      <td class="mono small">publish-pipeline/out/pipeline-YYYYMMDD.log</td>
+                      <td><span :class="['badge', overview.logs.ok ? 'badge-ok' : 'badge-bad']">{{ overview.logs.ok ? 'OK' : '异常' }}</span></td>
+                      <td class="num">{{ num(overview.logs.count) }} 个</td>
+                      <td class="muted nowrap">{{ overview.logs.latest ? fmtDateTime(overview.logs.latest.mtime) : '—' }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </template>
+        <div v-else class="state">正在读取本地数据…</div>
+      </section>
+
+      <!-- 每日看板 -->
+      <section v-show="activeTab === 'dashboards'" class="page">
+        <div class="page-head">
+          <div>
+            <h2>每日看板</h2>
+            <p>产物库/文档/_运营/看板 · 每日看板-YYYYMMDD.html · 只读扫描，不触发生成</p>
+          </div>
+          <div class="page-head-side" v-if="dashboards">
+            <span>已生成 <strong>{{ dashboards.total }}</strong> 份</span>
+            <span>最近 {{ dashboards.rangeDays }} 天缺失 <strong>{{ dashboards.missingRecent }}</strong> 天</span>
+          </div>
+        </div>
+
+        <div class="callout" v-if="dashboards">{{ dashboards.note }}</div>
+
+        <section class="card col-12" v-if="dashboardPreview">
+          <div class="card-head">
+            <div>
+              <h3>预览 · {{ dashboardPreview.date }}</h3>
+              <p>{{ dashboardPreview.fileName }} · 同源 iframe · 已对链接参数做展示脱敏</p>
+            </div>
+            <div class="head-actions">
+              <a class="btn btn-sm" :href="dashboardPreview.previewUrl" target="_blank" rel="noopener noreferrer">新窗口打开</a>
+              <a class="btn btn-sm" :href="dashboardPreview.downloadUrl">下载</a>
+              <button class="btn btn-sm" type="button" @click="closeDashboardPreview">关闭</button>
+            </div>
+          </div>
+          <div class="dashboard-frame">
+            <iframe :src="dashboardPreview.previewUrl" title="每日看板预览"></iframe>
+          </div>
+        </section>
+
+        <section class="card col-12">
+          <div class="card-head">
+            <div>
+              <h3>看板文件</h3>
+              <p>按日期倒序 · 未生成日期显示生成方式 · 点击已生成行可预览</p>
+            </div>
+            <div class="head-actions">
+              <select class="input" v-model.number="dashboardDays" name="dashboard-days" @change="loadDashboards">
+                <option :value="7">最近 7 天</option>
+                <option :value="14">最近 14 天</option>
+                <option :value="30">最近 30 天</option>
+              </select>
+              <button class="btn btn-sm" type="button" @click="loadDashboards">刷新</button>
+            </div>
+          </div>
+          <div v-if="dashboards && dashboards.items.length" class="table-scroll tall">
+            <table class="table">
+              <colgroup>
+                <col class="w-120"><col class="w-100"><col><col class="w-100"><col class="w-150"><col class="w-230"><col class="w-180">
+              </colgroup>
+              <thead>
+                <tr><th>日期</th><th>状态</th><th>文件</th><th class="num">大小</th><th>生成时间</th><th>关键指标</th><th>操作</th></tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="item in dashboards.items"
+                  :key="item.date"
+                  :class="{ clickable: item.generated }"
+                  :tabindex="item.generated ? 0 : -1"
+                  @click="item.generated && previewDashboard(item)"
+                  @keydown.enter="item.generated && previewDashboard(item)"
+                >
+                  <td class="nowrap">{{ item.date }}</td>
+                  <td>
+                    <span :class="['badge', item.generated ? 'badge-ok' : 'badge-muted']">{{ item.generated ? '已生成' : '未生成' }}</span>
+                  </td>
+                  <td>
+                    <span v-if="item.generated" class="mono small">{{ item.fileName }}</span>
+                    <span v-else class="muted">—</span>
+                    <span v-if="item.alternates" class="muted small"> · 另有 {{ item.alternates }} 份副本</span>
+                  </td>
+                  <td class="num">{{ item.generated ? fmtBytes(item.size) : '—' }}</td>
+                  <td class="muted nowrap">{{ item.generated ? fmtDateTime(item.mtime) : '—' }}</td>
+                  <td>
+                    <template v-if="item.metrics">
+                      <span :class="['badge', overallClass(item.metrics.overallLevel)]">{{ item.metrics.overallLabel || item.metrics.overallLevel }}</span>
+                      <span class="metric-text">创作 {{ num(item.metrics.created) }} · 发布 {{ num(item.metrics.published) }} · 失败 {{ num(item.metrics.failed) }}</span>
+                    </template>
+                    <span v-else class="muted">—</span>
+                  </td>
+                  <td class="nowrap" @click.stop>
+                    <template v-if="item.generated">
+                      <button class="btn btn-sm" type="button" @click="previewDashboard(item)">预览</button>
+                      <a class="btn btn-sm" :href="item.downloadUrl">下载</a>
+                    </template>
+                    <button v-else class="btn btn-sm" type="button" @click="openDashboardDrawer(item)">生成方式</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div v-else class="state">{{ dashboards ? '暂无看板文件。' : '正在扫描看板目录…' }}</div>
+          <p class="hint" v-if="dashboards">计划任务：{{ dashboards.commands.scheduledTask }}。未生成日期只给命令提示，状态台不执行生成/部署/推送。</p>
+        </section>
+      </section>
+
+      <!-- 批次 -->
+      <section v-show="activeTab === 'batches'" class="page">
+        <div class="page-head">
+          <div>
+            <h2>批次</h2>
+            <p>日运行台账为批次正本；任务组从 progress.json 派生</p>
+          </div>
+          <div class="page-head-side" v-if="batches">
+            <span>台账 <strong>{{ num(batches.runs.total) }}</strong> 条</span>
+            <span>任务组 <strong>{{ num(batches.taskGroups.total) }}</strong></span>
+          </div>
+        </div>
+
+        <section class="card col-12">
+          <div class="card-head">
+            <div>
+              <h3>日运行台账（批次）</h3>
+              <p>daily-run-log*.json · 多本台账合并 · 点击行查看说明全文</p>
+            </div>
+            <span class="card-sub">显示 {{ filteredRuns.length }} / {{ batches ? batches.runs.total : 0 }} 条</span>
+          </div>
+          <div class="toolbar">
+            <select class="input" v-model="runFilter.ledger" name="run-ledger" @change="applyRunFilter">
+              <option value="">全部来源</option>
+              <option v-for="file in runLedgerOptions" :key="file.id" :value="file.id">{{ file.label }}</option>
+            </select>
+            <select class="input" v-model="runFilter.status" name="run-status" @change="applyRunFilter">
+              <option value="">全部状态</option>
+              <option value="complete">完成</option>
+              <option value="partial">部分完成</option>
+            </select>
+            <input class="input wide" type="search" v-model.trim="runFilter.q" name="run-q" placeholder="搜索客户 / 说明" @input="applyRunFilter">
+            <button class="btn" type="button" @click="clearRunFilter">清除筛选</button>
+          </div>
+          <div v-if="batches && filteredRuns.length" class="table-scroll tall">
+            <table class="table">
+              <colgroup>
+                <col class="w-120"><col class="w-110"><col class="w-160"><col class="w-120"><col><col class="w-160">
+              </colgroup>
+              <thead>
+                <tr><th>来源</th><th>日期</th><th>客户</th><th>状态</th><th>说明</th><th>时间</th></tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="run in filteredRuns"
+                  :key="run.ledgerId + run.date + run.customer + run.at"
+                  class="clickable"
+                  tabindex="0"
+                  @click="openRunDrawer(run)"
+                  @keydown.enter="openRunDrawer(run)"
+                >
+                  <td class="nowrap">{{ run.ledgerLabel }}</td>
+                  <td class="nowrap">{{ run.date }}</td>
+                  <td class="nowrap">{{ run.customer }}</td>
+                  <td><span :class="['badge', runStatusClass(run.status)]">{{ runStatusText(run.status) }}</span></td>
+                  <td class="note-cell"><span class="clamp-2" :title="run.note">{{ run.note || '—' }}</span></td>
+                  <td class="nowrap muted">{{ run.at }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div v-else class="state">{{ batches ? '没有匹配的台账行。' : '正在读取台账…' }}</div>
+        </section>
+
+        <section class="card col-12">
+          <div class="card-head">
+            <div>
+              <h3>任务组（progress.json）</h3>
+              <p>企业:任务 分组 · 只读派生 · 显示前 {{ batches ? batches.taskGroups.items.length : 0 }} 个</p>
+            </div>
+            <span class="card-sub">共 {{ batches ? num(batches.taskGroups.total) : '—' }} 个</span>
+          </div>
+          <div class="toolbar">
+            <input class="input wide" type="search" v-model.trim="batchFilter.q" name="task-q" placeholder="搜索企业 / 任务 ID" @keyup.enter="loadBatches">
+            <select class="input" v-model="batchFilter.enterprise" name="task-enterprise" @change="loadBatches">
+              <option value="">全部企业</option>
+              <option v-for="name in enterpriseOptions" :key="name" :value="name">{{ name }}</option>
+            </select>
+            <select class="input" v-model="batchFilter.status" name="task-status" @change="loadBatches">
+              <option value="">全部状态</option>
+              <option value="failed">含失败</option>
+              <option value="retry">含重试</option>
+              <option value="blocked">含阻断</option>
+            </select>
+            <select class="input" v-model.number="batchFilter.limit" name="task-limit" @change="loadBatches">
+              <option :value="50">50 条</option>
+              <option :value="100">100 条</option>
+              <option :value="200">200 条</option>
+              <option :value="300">300 条</option>
+            </select>
+            <button class="btn" type="button" @click="loadBatches">查询</button>
+          </div>
+          <div v-if="batches && batches.taskGroups.items.length" class="table-scroll tall">
+            <table class="table">
+              <colgroup>
+                <col class="w-160"><col><col class="w-140"><col class="w-64"><col class="w-64"><col class="w-64"><col class="w-64"><col class="w-64"><col class="w-150">
+              </colgroup>
+              <thead>
+                <tr>
+                  <th>企业</th><th>任务</th><th>平台</th><th class="num">条目</th>
+                  <th class="num">完成</th><th class="num">失败</th><th class="num">重试</th><th class="num">阻断</th><th>最近更新</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="group in batches.taskGroups.items" :key="group.id">
+                  <td class="nowrap">{{ group.enterprise }}</td>
+                  <td class="mono small">{{ group.task }}</td>
+                  <td class="nowrap small">{{ group.platforms.join(' / ') }}</td>
+                  <td class="num">{{ group.total }}</td>
+                  <td class="num tone-ok">{{ num(group.statusCounts.done) }}</td>
+                  <td class="num" :class="{ 'tone-bad': group.statusCounts.failed }">{{ num(group.statusCounts.failed) }}</td>
+                  <td class="num" :class="{ 'tone-warn': group.statusCounts.retry }">{{ num(group.statusCounts.retry) }}</td>
+                  <td class="num" :class="{ 'tone-bad': group.statusCounts.blocked }">{{ num(group.statusCounts.blocked) }}</td>
+                  <td class="muted nowrap">{{ fmtDateTime(group.lastIso) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div v-else class="state">{{ batches ? '没有匹配的任务组。' : '正在读取任务组…' }}</div>
+        </section>
+
+        <section class="card col-12">
+          <div class="card-head">
+            <div>
+              <h3>示例企业B批次台账</h3>
+              <p>example_b-batch-ledger.json · 最近 20 批</p>
+            </div>
+          </div>
+          <div v-if="batches && batches.example_bBatches.items.length" class="table-scroll">
+            <table class="table compact">
+              <colgroup>
+                <col class="w-80"><col class="w-120"><col class="w-90"><col>
+              </colgroup>
+              <thead><tr><th class="num">批次</th><th>日期</th><th class="num">篇数</th><th>订单号</th></tr></thead>
+              <tbody>
+                <tr v-for="row in batches.example_bBatches.items" :key="row.batch + row.date">
+                  <td class="num">{{ row.batch }}</td>
+                  <td class="nowrap">{{ row.date }}</td>
+                  <td class="num">{{ row.articles }}</td>
+                  <td class="small">{{ row.orders || '—' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div v-else class="state">暂无批次台账。</div>
+        </section>
+      </section>
+
+      <!-- 失败/重试 -->
+      <section v-show="activeTab === 'failures'" class="page">
+        <div class="page-head">
+          <div>
+            <h2>失败与重试</h2>
+            <p>progress.json 历史条目 · 按时间倒序 · 点击行查看详情</p>
+          </div>
+          <div class="page-head-side" v-if="failures">
+            <span>失败 <strong class="tone-bad">{{ num(failures.counts.failed) }}</strong></span>
+            <span>重试 <strong class="tone-warn">{{ num(failures.counts.retry) }}</strong></span>
+            <span>阻断 <strong class="tone-bad">{{ num(failures.counts.blocked) }}</strong></span>
+          </div>
+        </div>
+
+        <section class="card col-12">
+          <div class="card-head">
+            <div>
+              <h3>历史条目</h3>
+              <p>包含早期测试与已过期的 retry，不代表当前正在失败</p>
+            </div>
+            <span class="card-sub">显示 {{ failures ? failures.items.length : 0 }} / {{ failures ? failures.total : 0 }} 条</span>
+          </div>
+          <div class="toolbar">
+            <div class="chip-group">
+              <button type="button" :class="['chip', { active: failureFilter.status === 'all' }]" @click="setFailureStatus('all')">全部 {{ failureTotal }}</button>
+              <button type="button" :class="['chip', { active: failureFilter.status === 'failed' }]" @click="setFailureStatus('failed')">失败 {{ failures ? failures.counts.failed : 0 }}</button>
+              <button type="button" :class="['chip', { active: failureFilter.status === 'retry' }]" @click="setFailureStatus('retry')">重试 {{ failures ? failures.counts.retry : 0 }}</button>
+              <button type="button" :class="['chip', { active: failureFilter.status === 'blocked' }]" @click="setFailureStatus('blocked')">阻断 {{ failures ? failures.counts.blocked : 0 }}</button>
+            </div>
+            <select class="input" v-model="failureFilter.enterprise" name="failure-enterprise" @change="loadFailures">
+              <option value="">全部企业</option>
+              <option v-for="name in enterpriseOptions" :key="name" :value="name">{{ name }}</option>
+            </select>
+            <button class="btn" type="button" @click="loadFailures">刷新</button>
+          </div>
+          <div v-if="failures && failures.items.length" class="table-scroll tall">
+            <table class="table">
+              <colgroup>
+                <col class="w-100"><col class="w-160"><col><col class="w-110"><col class="w-150"><col class="w-90"><col class="w-260">
+              </colgroup>
+              <thead>
+                <tr><th>状态</th><th>企业</th><th>任务</th><th>平台</th><th>时间</th><th class="num">距今天数</th><th>链接</th></tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="item in failures.items"
+                  :key="item.key"
+                  class="clickable"
+                  tabindex="0"
+                  @click="openFailureDrawer(item)"
+                  @keydown.enter="openFailureDrawer(item)"
+                >
+                  <td><span :class="['badge', runStatusClass(item.status)]">{{ runStatusText(item.status) }}</span></td>
+                  <td class="nowrap">{{ item.enterprise }}</td>
+                  <td class="mono small">{{ item.task }}</td>
+                  <td class="nowrap small">{{ item.platform }}</td>
+                  <td class="muted nowrap">{{ fmtDateTime(item.tsIso) }}</td>
+                  <td class="num">{{ ageDays(item.ts) }}</td>
+                  <td class="url-cell" @click.stop>
+                    <a v-if="isHttp(item.url)" :href="item.url" target="_blank" rel="noopener noreferrer" class="mono small">{{ item.url }}</a>
+                    <span v-else class="muted">—</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div v-else class="state">{{ failures ? '没有匹配的失败/重试条目。' : '正在读取…' }}</div>
+        </section>
+      </section>
+
+      <!-- 配额 -->
+      <section v-show="activeTab === 'quotas'" class="page">
+        <div class="page-head">
+          <div>
+            <h2>配额目标</h2>
+            <p>publish-pipeline/cron 配置快照 · 不是平台实时剩余额度</p>
+          </div>
+          <div class="page-head-side" v-if="quotas">
+            <span>目标文件 <strong>{{ quotas.items.length }}</strong> 个</span>
+          </div>
+        </div>
+
+        <div class="callout" v-if="quotas">{{ quotas.disclaimer }}</div>
+        <div v-if="quotas && quotas.items.length" class="grid-12">
+          <section v-for="item in quotaCards" :key="item.id" class="card col-6 quota-card">
+            <div class="card-head">
+              <div>
+                <h3>{{ item.label }}</h3>
+                <p>{{ item.enterprise || '—' }} · {{ quotaKindLabel(item.kind) }}</p>
+              </div>
+              <span class="card-sub">updated {{ fmtDateTime(item.updatedAt) }}</span>
+            </div>
+            <div v-if="item.accounts.length" class="table-scroll">
+              <table class="table compact">
+                <colgroup><col><col class="w-100"><col class="w-100"><col class="w-90"></colgroup>
+                <thead><tr><th>账号</th><th class="num">产品/天</th><th class="num">新闻/天</th><th>状态</th></tr></thead>
+                <tbody>
+                  <tr v-for="account in item.accounts" :key="account.account">
+                    <td>{{ account.account }}</td>
+                    <td class="num">{{ account.product == null ? '—' : account.product }}</td>
+                    <td class="num">{{ account.news == null ? '—' : account.news }}</td>
+                    <td><span v-if="account.paused" class="badge badge-warn">暂停</span><span v-else class="badge badge-ok">参与</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="quota-totals" v-if="item.kind !== 'selfmedia-plan'">
+              合计：产品 {{ item.totals.product == null ? '—' : item.totals.product }} / 新闻 {{ item.totals.news == null ? '—' : item.totals.news }} · {{ item.totals.accountCount }} 个账号
+            </div>
+            <div v-if="item.plan" class="plan-box">
+              <div><span>年度总量</span><strong>{{ item.plan.total == null ? '—' : item.plan.total }} 条</strong></div>
+              <div><span>周期</span><strong>{{ item.plan.start || '—' }} ~ {{ item.plan.end || '—' }}</strong></div>
+              <div><span>平台</span><strong>{{ item.plan.platforms.join(' / ') || '—' }}</strong></div>
+              <div><span>节奏</span><strong>过审前 {{ item.plan.preZhihuPerDay == null ? '—' : item.plan.preZhihuPerDay }} / 过审后 {{ item.plan.postZhihuPerDay == null ? '—' : item.plan.postZhihuPerDay }} 条/天</strong></div>
+              <div v-if="item.plan.taperFrom"><span>降档</span><strong>{{ item.plan.taperFrom }} 起 {{ item.plan.taperPerDay }} 条/天</strong></div>
+            </div>
+          </section>
+        </div>
+        <div v-else class="state">{{ quotas ? '没有读取到配额配置。' : '正在读取配额…' }}</div>
+      </section>
+
+      <!-- 日志 -->
+      <section v-show="activeTab === 'logs'" class="page">
+        <div class="page-head">
+          <div>
+            <h2>最近日志</h2>
+            <p>publish-pipeline/out/pipeline-YYYYMMDD.log · 只读尾部 · 已脱敏</p>
+          </div>
+          <div class="page-head-side" v-if="logs && logs.selected">
+            <span>{{ fmtBytes(logs.selected.size) }} · {{ fmtDateTime(logs.selected.mtime) }} · {{ logs.selected.lines.length }} 行</span>
+          </div>
+        </div>
+
+        <section class="card col-12">
+          <div class="toolbar">
+            <select class="input wide" v-model="logFilter.file" name="log-file" @change="loadLogs">
+              <option v-for="file in logFiles" :key="file.file" :value="file.file">{{ file.file }} · {{ fmtBytes(file.size) }}</option>
+            </select>
+            <select class="input" v-model.number="logFilter.limit" name="log-limit" @change="loadLogs">
+              <option :value="100">100 行</option>
+              <option :value="200">200 行</option>
+              <option :value="500">500 行</option>
+              <option :value="1000">1000 行</option>
+            </select>
+            <button class="btn" type="button" @click="loadLogs">刷新</button>
+            <span class="toolbar-meta" v-if="logs">{{ logs.disclaimer }}</span>
+          </div>
+          <pre v-if="logs && logs.selected" class="log-box">{{ logText }}</pre>
+          <div v-else class="state">{{ logs ? '暂无日志文件。' : '正在读取日志…' }}</div>
+        </section>
+      </section>
+
+      <!-- 账号授权 -->
+      <section v-show="activeTab === 'auth'" class="page">
+        <div class="page-head">
+          <div>
+            <h2>账号授权</h2>
+            <p>9876 独立服务 · 只嵌入或跳转，不代理、不合并登录态、不修改 9876</p>
+          </div>
+          <div class="page-head-side" v-if="auth">
+            <span :class="['badge', auth.reachable ? 'badge-ok' : 'badge-bad']">{{ auth.reachable ? '9876 可达' : '9876 不可达' }}</span>
+          </div>
+        </div>
+
+        <section class="card col-12">
+          <div class="card-head">
+            <div>
+              <h3>授权中心入口</h3>
+              <p>优先 iframe 嵌入；若 9876 声明禁止嵌入则降级为新窗口打开</p>
+            </div>
+            <button class="btn" type="button" @click="loadAuth(true)">重新探测</button>
+          </div>
+
+          <div v-if="authLoading" class="state">正在探测 127.0.0.1:9876 …</div>
+          <template v-else-if="auth">
+            <div class="auth-status">
+              <span class="mono small">{{ auth.url }}</span>
+              <span v-if="auth.reachable" class="muted small">HTTP {{ auth.statusCode }}</span>
+              <span class="muted small">{{ auth.frame.reason }}</span>
+              <span class="muted small">探测于 {{ fmtTime(auth.checkedAt) }}</span>
+            </div>
+
+            <div v-if="!auth.reachable" class="empty-block">
+              <p>授权中心没有在运行。启动方式（在仓库根目录执行，或直接双击）：</p>
+              <pre class="cmd">{{ auth.startHint }}</pre>
+              <p class="muted">启动后回到本页点「重新探测」。状态台不会代启 9876。</p>
+            </div>
+
+            <template v-else-if="auth.frame.allowed">
+              <div class="auth-toolbar">
+                <a :href="auth.url" target="_blank" rel="noopener noreferrer" class="btn">新窗口打开 9876</a>
+                <span class="muted small">优先使用下方嵌入；若空白或登录异常，请用新窗口打开。</span>
+              </div>
+              <div class="iframe-wrap">
+                <iframe
+                  :src="auth.url"
+                  title="账号授权中心 9876"
+                  referrerpolicy="no-referrer"
+                  @load="onFrameLoad"
+                ></iframe>
+                <div v-if="!frameLoaded" class="iframe-loading">正在加载 9876 页面…</div>
+              </div>
+            </template>
+
+            <div v-else class="empty-block">
+              <p>9876 返回了禁止 iframe 嵌入的响应头，已降级为「新窗口打开」：</p>
+              <p class="mono small">{{ auth.frame.reason }}</p>
+              <a :href="auth.url" target="_blank" rel="noopener noreferrer" class="btn">新窗口打开 9876</a>
+              <p class="muted">不修改 9876 配置；如需恢复嵌入，需由 9876 一侧调整响应头。</p>
+            </div>
+          </template>
+          <div v-else class="state">尚未探测。</div>
+        </section>
+      </section>
+    </main>
+
+    <footer class="footer">
+      只读状态台 · 单机模式 · 数据只来自公司机本地文件 · 无 POST/写接口 · 不展示 token / cookie
+    </footer>
+
+    <div v-if="drawer.open" class="drawer-mask" @click.self="closeDrawer">
+      <aside class="drawer" role="dialog" aria-modal="true" aria-label="详情">
+        <div class="drawer-head">
+          <h3>{{ drawer.title }}</h3>
+          <button type="button" class="icon-btn" aria-label="关闭" @click="closeDrawer">×</button>
+        </div>
+        <div class="drawer-body">
+          <dl class="detail-list">
+            <div v-for="field in drawer.fields" :key="field.label" class="detail-row">
+              <dt>{{ field.label }}</dt>
+              <dd :class="{ mono: field.mono }">
+                <a v-if="field.href" :href="field.href" target="_blank" rel="noopener noreferrer">{{ field.value }}</a>
+                <span v-else>{{ field.value || '—' }}</span>
+              </dd>
+            </div>
+          </dl>
+          <div v-if="drawer.note" class="detail-note">
+            <h4>说明全文</h4>
+            <p>{{ drawer.note }}</p>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script src="/vendor/vue.global.prod.js"></script>
+  <script src="/assets/app.js"></script>
+</body>
+</html>

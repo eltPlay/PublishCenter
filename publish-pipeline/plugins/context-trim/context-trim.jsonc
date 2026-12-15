@@ -1,0 +1,47 @@
+// context-trim 配置正本。判据与来历见 ../../../产物库/文档/opencode上下文裁剪插件-设计-20260929.md
+// 改这里即热生效（每次 hook 只 stat 一次 mtime），不必重启服务。
+// 未列出的键走代码里的 DEFAULTS；解析失败＝沿用上一次读到的好配置（只有首次就读不到才用 DEFAULTS），状态记在那行日志的 cfg= 字段里（fail-open，不另打一行）。
+// R4 那批键（watermarkPct / targetPct / stepResults / keepResults / charsPerToken / modelWindows）自计划 V2 的 Task 2 起是**活判据**：
+//   decide() 先过水位闸门（ρ < watermarkPct 就整轮不动），越线才按量化档线一次裁一整档、并压回 targetPct。
+// ⚠ 只有 dryRun 还没接线（Task 4）：现在改它不改变行为。
+{
+  // 先看后开火：true ⇒ 照常判定、照常打那一行日志，但一条都不写进请求。
+  "dryRun": false,
+  // R0' 整请求门槛：序列化后不足这么多字符就连扫描都省（短会话裁不了几个 token，却白白作废一次前缀缓存）。
+  "minRequestChars": 24000,
+  // R0 体积门槛：单条原文不足这么多字符就不动（省不了几个 token，却照样作废一次缓存）。
+  "minCharsToTrim": 800,
+  // R4 水位：估算占比 ρ＝请求序列化字符数 ÷（modelWindows 窗口 × charsPerToken）；ρ < watermarkPct ⇒ 本轮一条都不裁。
+  "watermarkPct": 0.8,
+  // R4 目标线：越过水位才出手，且一次裁到 ρ ≤ targetPct。两条线之间那 20% 就是给 charsPerToken 这个粗估系数留的余量。
+  "targetPct": 0.6,
+  // 量化步长，单位＝completed 工具结果条数：要动就动满一整档，两次出手之间请求前缀逐字节不变（这条才是「不再反复作废缓存」的落点）。
+  "stepResults": 8,
+  // 保留窗：最近 20 条工具结果一律不动（1009 实测＝读完三份大文件本身要用 12–18 个工具轮）。
+  "keepResults": 20,
+  // 字符→token 估算系数，只服务水位这种粗粒度判断；标定法见规格 §9.2。
+  "charsPerToken": 2.6,
+  // 模型窗口（单位＝token）。键必须与 event.model.providerID + "/" + event.model.id 逐字同源；
+  // 值＝本机部署配置（~/.config/opencode/opencode.json 的 providers 段）里该号的 limit.context ⇒ 换机／改号模型要同批改。
+  // ⚠ 这里是**整体替换**、不是追加：写了这个键就得把本机在用的号全列上，漏一个那个号就查不到窗口 ⇒ 整轮不动（fail-closed，日志 skipped=nowindow）。
+  // ⚠ qwen3.8-flash 的 256000 是**人为压过的**：真实上限 100 万，压到 256K 让宿主 auto 压缩早触发，把每步体积封顶在百炼 TPM 之内（0929 用户定）。
+  // ⚠ 本机默认号 opencode/mimo-v2.6-flash-free 在本机读不到 limit.context（部署配置没给它配，models.dev 那份本机缓存里也还没这个号）
+  //   ⇒ 没列进来。要在它上面裁，先把窗口配进 providers 段再补这一格，别在这儿猜一个数。
+  "modelWindows": {
+    "alibaba-token-plan-cn/qwen3.8-flash": 256000,
+    "alibaba-token-plan-cn/glm-5.3": 400000,
+    "alibaba-token-plan-cn/deepseek-v4.1-flash": 400000
+  },
+  "dedup": true,
+  // 追加项（基线保护名单在 trim.ts 的 BASE_PROTECT_TOOLS / BASE_PROTECT_GLOBS）
+  "protectTools": [],
+  "protectPathGlobs": [],
+  // 客户机/副本豁免位：命中前缀的项目一律不裁（正本一份、两台机都正确，见规格 §七）
+  "disabledFor": ["D:\\PublishHub"],
+  // 1009 删掉了旧两句里「与后续结论无关」那半句断言：插件没有任何判据知道这件事；
+  // 真机上模型恰恰抓住这句去反推「哪些内容被判为无关」，白烧推理（规格 §四 说明句表／§9.1 第 11 条）。
+  "note": {
+    "rerun": "（较早的 {tool} 输出已在发送前省略，需要时重新执行即可获取。）",
+    "plain": "（较早的 {tool} 输出已在发送前省略。）"
+  }
+}

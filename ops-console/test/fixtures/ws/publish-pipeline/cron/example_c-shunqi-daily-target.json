@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "updatedAt": "2026-12-04T11:40:00+08:00",
+  "note": "SECRET-NOTE",
+  "enterprise": "示例企业C",
+  "productPerDay": 10,
+  "newsPerDay": 5,
+  "credentialFile": "SECRET-PATH/accounts.json"
+}

@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<!-- ⚠ 遗留页（0915 标注）：本文件**不会被下发**——server.js:520 把 `/` 与 `/index.html` 都路由到
+     index-unified.html，这里只是 0914 统一界面之前的旧版副本（7 平台时代）。
+     改界面/判据请改 index-unified.html；改本文件的规则不会生效，反而会留下两份各自漂的「正本」。 -->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WorkBuddy 平台授权中心</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --border: #e3e5e8; --text: #1f2329; --muted: #8a9099;
+    --gray: #9aa0a8; --green: #1d9e75; --yellow: #e6a23c; --red: #e24b4a; --blue: #378add;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); padding: 24px; }
+  header { margin-bottom: 18px; }
+  h1 { font-size: 20px; font-weight: 600; }
+  .subtitle { font-size: 13px; color: var(--muted); margin-top: 6px; line-height: 1.6; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; gap: 12px; }
+  .ent-bar { display: flex; align-items: center; gap: 8px; position: relative; }
+
+  /* 搜索式企业选择器 */
+  .ent-search { position: relative; min-width: 240px; }
+  .ent-search input { width: 100%; padding: 7px 30px 7px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; background: #fff; outline: none; }
+  .ent-search input:focus { border-color: var(--blue); }
+  .ent-search::after { content: "▾"; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; font-size: 12px; }
+  .ent-dropdown { position: absolute; top: 100%; left: 0; right: 0; margin-top: 4px; background: #fff; border: 1px solid var(--border); border-radius: 8px; max-height: 280px; overflow-y: auto; box-shadow: 0 6px 20px rgba(0,0,0,.1); z-index: 100; display: none; }
+  .ent-dropdown.show { display: block; }
+  .ent-dropdown .ent-item { padding: 9px 12px; cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .ent-dropdown .ent-item:hover { background: #f0f4f8; }
+  .ent-dropdown .ent-item.active { color: var(--blue); font-weight: 600; }
+  .ent-dropdown .ent-item .badge { background: var(--blue); color: #fff; font-size: 11px; padding: 2px 6px; border-radius: 4px; }
+  .ent-dropdown .ent-empty { padding: 14px; text-align: center; color: var(--muted); font-size: 13px; }
+  .ent-dropdown .ent-empty button { margin-top: 8px; padding: 5px 14px; }
+
+  button { padding: 7px 14px; border: 1px solid var(--border); border-radius: 8px; background: #fff; cursor: pointer; font-size: 13px; color: var(--text); }
+  button:hover:not(:disabled) { border-color: var(--blue); color: var(--blue); }
+  button.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+  button.primary:hover:not(:disabled) { opacity: .9; color: #fff; }
+  button.danger:hover:not(:disabled) { border-color: var(--red); color: var(--red); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .banner { background: #e1f5ee; border: 1px solid #1d9e75; color: #0f6e56; border-radius: 10px; padding: 12px 16px; margin-bottom: 18px; font-size: 14px; font-weight: 500; display: none; }
+  .banner.show { display: block; }
+  .banner.warn { background: #fdecea; border: 1px solid #e24b4a; color: #a12726; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card.authorized { border-color: #5DCAA5; }
+  .card.warn { border-color: var(--red); background: #fff5f5; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .card-title { font-size: 15px; font-weight: 600; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--gray); display: inline-block; }
+  .dot.gray { background: var(--gray); } .dot.green { background: var(--green); }
+  .dot.yellow { background: var(--yellow); } .dot.red { background: var(--red); } .dot.blue { background: var(--blue); }
+  .card-status { font-size: 13px; color: var(--muted); margin-bottom: 6px; min-height: 20px; }
+  .card-meta { font-size: 12px; color: var(--muted); margin-bottom: 12px; min-height: 16px; }
+  .expiry { color: var(--green); font-weight: 500; }
+  .expiry.warn { color: var(--yellow); }
+  .card-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .countdown { font-size: 12px; color: var(--blue); }
+  .hint { margin-top: 20px; font-size: 13px; color: var(--muted); line-height: 1.8; }
+
+  /* 自定义模态框 + Toast（替代浏览器原生 confirm/alert/prompt） */
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; z-index: 9999; }
+  .modal-box { background: #fff; border-radius: 8px; padding: 24px; min-width: 360px; max-width: 480px; box-shadow: 0 10px 40px rgba(0,0,0,.2); }
+  .modal-text { font-size: 15px; color: #1a1a1a; margin-bottom: 20px; line-height: 1.6; }
+  .modal-input { width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 14px; outline: none; margin-bottom: 16px; }
+  .modal-input:focus { border-color: var(--blue); }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+  .modal-actions button { min-width: 80px; }
+
+  .toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); padding: 12px 24px; border-radius: 6px; font-size: 14px; box-shadow: 0 4px 20px rgba(0,0,0,.15); z-index: 9999; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: 600px; }
+  .toast.show { opacity: 1; }
+  .toast.info { background: #1976d2; color: #fff; }
+  .toast.success { background: #2e7d32; color: #fff; }
+  .toast.err { background: #c62828; color: #fff; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>WorkBuddy 平台授权中心</h1>
+    <div class="subtitle">
+      将各内容平台的登录状态授权给 WorkBuddy，以便 WorkBuddy 基于企业知识库<b>自动生成文章并发布（或发草稿）</b>到这些平台。<br>
+      授权方式：点「授权」→ 在弹出的浏览器窗口<b>手动扫码或输入账号密码</b>登录 → 成功即持久化，WorkBuddy 之后可直接复用登录态发布，无需再次登录。
+    </div>
+  </header>
+
+  <div class="topbar">
+    <div class="ent-bar">
+      <span style="font-size:13px;color:var(--muted)">当前企业</span>
+      <div class="ent-search">
+        <input id="entSearch" type="text" placeholder="搜索 / 选择企业…" autocomplete="off">
+        <div id="entDropdown" class="ent-dropdown"></div>
+      </div>
+      <button class="primary" id="btnAddEnt">+ 新增企业</button>
+      <button class="danger" id="btnDelEnt">🗑️ 删除企业</button>
+      <button id="btnRefreshAll">🔄 刷新全部授权</button>
+      <button id="btnExport">📦 导出数据</button>
+    </div>
+  </div>
+
+  <div class="banner" id="banner"></div>
+  <div class="grid" id="cards"></div>
+
+  <div class="hint">
+    点「授权」后会自动弹出浏览器窗口（保留登录态），请在窗口中手动完成登录，成功后本页状态变绿、显示预计到期时间。<br>
+    授权完成后浏览器窗口可保留（发布时会复用其登录态）；切换企业请在顶部操作，脚本会自动切换对应登录态。<br>
+    企业多了可在搜索框输入关键字快速定位；「📦 导出数据」会打包 enterprises + 授权状态 + Chrome profile 成 zip，方便迁移到其他电脑。
+  </div>
+
+<script>
+let active = '';
+let allEnterprises = [];
+let lastAuthCount = -1;
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { method: opts.method || 'GET', headers: { 'Content-Type': 'application/json' }, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  return r.json();
+}
+
+function fmtAgo(ts) { if (!ts) return '从未检测'; const s = Math.floor((Date.now() - ts) / 1000); if (s < 60) return '刚刚'; if (s < 3600) return Math.floor(s/60) + ' 分钟前'; if (s < 86400) return Math.floor(s/3600) + ' 小时前'; return Math.floor(s/86400) + ' 天前'; }
+function fmtDate(ts) { if (!ts) return ''; const d = new Date(ts); const p = n => (n < 10 ? '0' : '') + n; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+
+function statusMeta(status, ageDays) {
+  const m = { unauthorized: ['gray', '未授权'], authorized: ['green', '已授权'], authorizing: ['blue', '授权中…'], checking: ['blue', '检测中…'], failed: ['red', '授权失败'], cancelled: ['gray', '已取消'] };
+  const [cls, txt] = m[status] || m.unauthorized;
+  let color = cls;
+  if (status === 'authorized' && ageDays && ageDays > 3) color = 'yellow';
+  return { color, txt };
+}
+
+async function render() {
+  const ent = await api('/api/enterprises');
+  allEnterprises = ent.list || [];
+  if (active !== ent.active) { active = ent.active; document.getElementById('entSearch').value = ent.active || ''; renderDropdown(''); }
+  document.getElementById('entSearch').value = ent.active || '';
+  const st = await api('/api/status?enterprise=' + encodeURIComponent(ent.active));
+  const grid = document.getElementById('cards');
+  grid.innerHTML = '';
+
+  let authCount = 0;
+  let badCount = 0;   // 登录态失效/失败，需用户重新授权的平台数
+  for (const [key, c] of Object.entries(st.cards)) {
+    if (c.status === 'authorized') authCount++;
+    // 失效判定：曾检测过（有 lastCheck）但现在 unauthorized → 视为登录态失效
+    const expired = c.status === 'unauthorized' && !!c.lastCheck;
+    if (expired || c.status === 'failed') badCount++;
+    let meta = statusMeta(c.status, c.ageDays);
+    if (expired) meta = { color: 'red', txt: '登录态失效' };
+    const div = document.createElement('div');
+    div.className = 'card'
+      + (c.status === 'authorized' ? ' authorized' : '')
+      + (expired || c.status === 'failed' ? ' warn' : '');
+    let countdownHtml = '';
+    if (c.inflight && c.inflight.status === 'authorizing' && c.inflight.left) countdownHtml = `<span class="countdown">剩余 ${c.inflight.left}s</span>`;
+    let expiryHtml = '';
+    // 0914：到期数字改由后端读登录态 Cookie 真实 expires_utc 得出（计算规则见 auth-manager/session-expiry.js 文件头）。
+    // 本页是旧版界面（服务端 / 只返回 index-unified.html），这里仅保持口径一致，不再用 ageDays 推算。
+    const ex = c.expiry || {};
+    if (c.status === 'authorized' && ex.at) {
+      const leftD = (ex.at - Date.now()) / 86400000;
+      const warn = leftD <= 2;
+      let lead;
+      if (leftD < 0) lead = ex.longTerm ? '长效登录态(已超评估窗) ' : '已到期 ';
+      else if (ex.longTerm) lead = '预计到期(长效按14天评估) ';
+      else lead = (ex.kind === 'estimate' ? '预计到期(估算) ' : '预计到期 ');
+      const tail = '';
+      expiryHtml = `<span class="expiry${warn ? ' warn' : ''}">${lead}${fmtDate(ex.at)}${tail}</span>`;
+    }
+    const btn = c.status === 'authorized'
+      ? `<button class="primary" data-act="auth" data-p="${key}">重新授权</button><button data-act="check" data-p="${key}">检测状态</button>`
+      : c.status === 'authorizing' || c.status === 'checking'
+      ? `<button class="danger" data-act="cancel" data-p="${key}">取消</button><button disabled>处理中…</button>`
+      : `<button class="primary" data-act="auth" data-p="${key}">${expired ? '重新授权' : '授权'}</button><button data-act="check" data-p="${key}">检测</button>`;
+    // err 兜底：仅在失败/取消/处理中/失效状态下展示，避免「已授权 · 用户取消」这种矛盾组合
+    const showErr = c.err && (c.status === 'failed' || c.status === 'cancelled' || c.status === 'authorizing' || c.status === 'checking' || expired);
+    div.innerHTML = `
+      <div class="card-head"><span class="card-title">${c.label}</span><span class="dot ${meta.color}"></span></div>
+      <div class="card-status">${meta.txt}${showErr ? ' · ' + c.err : ''}</div>
+      <div class="card-meta">最后检测：${fmtAgo(c.lastCheck)}${c.ageDays ? ' · ' + c.ageDays.toFixed(1) + ' 天前' : ''} ${countdownHtml}</div>
+      <div class="card-meta">${expiryHtml}</div>
+      <div class="card-actions">${btn}</div>`;
+    grid.appendChild(div);
+  }
+
+  // 卡片按钮事件代理（避免每次 render 重绑 onload）
+  grid.querySelectorAll('button[data-act]').forEach(b => {
+    b.addEventListener('click', () => onCardAction(b.dataset.act, b.dataset.p));
+  });
+
+  const banner = document.getElementById('banner');
+  if (badCount > 0) {
+    banner.className = 'banner show warn';
+    banner.textContent = `⚠️ ${badCount} 个平台登录态已失效，请点击对应卡片「重新授权」手动登录（系统已在后台自动检测）。`;
+  } else if (authCount > 0) {
+    banner.className = 'banner show';
+    banner.textContent = `✅ ${authCount} 个平台已授权，WorkBuddy 可基于企业知识库自动生成并发布文章到这些平台（含发布到草稿）。`;
+  } else {
+    banner.className = 'banner';
+  }
+  lastAuthCount = authCount;
+}
+
+// 卡片按钮事件代理（防 onload 属性丢失）
+async function onCardAction(act, platform) {
+  if (act === 'auth') await auth(platform);
+  else if (act === 'check') await check(platform);
+  else if (act === 'cancel') await cancel(platform);
+}
+
+// 搜索式企业下拉
+function renderDropdown(filter) {
+  const dd = document.getElementById('entDropdown');
+  const f = (filter || '').toLowerCase();
+  const items = allEnterprises.filter(e => !f || e.toLowerCase().includes(f));
+  if (items.length === 0) {
+    dd.innerHTML = `<div class="ent-empty">无匹配企业
+      <div style="margin-top:8px"><button class="primary" id="ddAddEnt">+ 新增 "${filter}"</button></div></div>`;
+  } else {
+    dd.innerHTML = items.map(e => `<div class="ent-item${e === active ? ' active' : ''}" data-name="${e}">
+      <span>${e}</span>${e === active ? '<span class="badge">当前</span>' : ''}</div>`).join('');
+  }
+  dd.classList.add('show');
+}
+
+function closeDropdown() { document.getElementById('entDropdown').classList.remove('show'); }
+
+async function switchEnt(name) {
+  if (name === active) return;
+  const r = await api('/api/enterprises/active', { method: 'PUT', body: { name } });
+  if (r && r.error) { showToast(r.error + '，已重新同步企业列表', 'err', 6000); render(); return; }
+  render();
+}
+
+// 自定义 Modal（替换 prompt / alert / confirm）
+function uiPrompt(title, placeholder = '', defaultValue = '') {
+  return new Promise(resolve => {
+    const m = document.getElementById('modal');
+    document.getElementById('modal-text').textContent = title;
+    const inputWrap = document.getElementById('modal-input-wrap');
+    const input = document.getElementById('modal-input');
+    inputWrap.style.display = 'block';
+    input.value = defaultValue;
+    input.placeholder = placeholder;
+    m.style.display = 'flex';
+    setTimeout(() => { input.focus(); input.select(); }, 50);
+    const ok = document.getElementById('modal-ok');
+    const cancel = document.getElementById('modal-cancel');
+    const close = (v) => {
+      m.style.display = 'none'; inputWrap.style.display = 'none';
+      ok.onclick = null; cancel.onclick = null; input.onkeydown = null;
+      resolve(v);
+    };
+    ok.onclick = () => { const v = input.value.trim(); if (!v) { showToast('请输入内容', 'err'); return; } close(v); };
+    cancel.onclick = () => close(null);
+    input.onkeydown = (e) => { if (e.key === 'Enter') ok.onclick(); else if (e.key === 'Escape') cancel.onclick(); };
+  });
+}
+
+function uiConfirm(text) {
+  return new Promise(resolve => {
+    const m = document.getElementById('modal');
+    document.getElementById('modal-text').textContent = text;
+    document.getElementById('modal-input-wrap').style.display = 'none';
+    m.style.display = 'flex';
+    const ok = document.getElementById('modal-ok');
+    const cancel = document.getElementById('modal-cancel');
+    const close = (v) => { m.style.display = 'none'; ok.onclick = null; cancel.onclick = null; resolve(v); };
+    ok.onclick = () => close(true);
+    cancel.onclick = () => close(false);
+  });
+}
+
+function showToast(text, type = 'info', durationMs = 3000) {
+  const t = document.getElementById('toast');
+  t.textContent = text;
+  t.className = 'toast show ' + type;
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => { t.className = 'toast ' + type; }, durationMs);
+}
+
+// 按钮事件：完全用 addEventListener 绑定（不再依赖 inline onclick）
+document.getElementById('btnAddEnt').addEventListener('click', async () => {
+  const name = await uiPrompt('请输入新企业名称', '如：东莞市示例企业A有限公司');
+  if (!name) return;
+  const r = await api('/api/enterprises', { method: 'POST', body: { name } });
+  if (r.error) { showToast(r.error, 'err'); return; }
+  await switchEnt(name);
+  showToast('已新增企业：「' + name + '」', 'success');
+  if (r.imageDirNote) showToast(r.imageDirNote, r.imageDirNote.startsWith('⚠') ? 'err' : 'info', 6000);
+  render();
+});
+
+document.getElementById('btnDelEnt').addEventListener('click', async () => {
+  const name = document.getElementById('entSearch').value.trim();
+  if (!name) { showToast('请先选择企业', 'err'); return; }
+  if (!allEnterprises.includes(name)) { showToast('企业「' + name + '」不在列表中，请从下拉选择或先「新增企业」', 'err', 6000); return; }
+  if (!(await uiConfirm(`确定删除企业「${name}」？`))) return;
+  const clean = await uiConfirm('同时清理该企业的浏览器登录数据（profiles）？');
+  const r = await api('/api/enterprises/' + encodeURIComponent(name) + (clean ? '?clean=1' : ''), { method: 'DELETE' });
+  if (r.error) { showToast(r.error, 'err'); return; }
+  active = '';
+  showToast('已删除企业「' + name + '」', 'success');
+  if (r.imageDirNote) showToast(r.imageDirNote, r.imageDirNote.startsWith('⚠') ? 'err' : 'info', 6000);
+  render();
+});
+
+document.getElementById('btnRefreshAll').addEventListener('click', async () => {
+  const btn = document.getElementById('btnRefreshAll');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  const oldText = btn.textContent;
+  btn.textContent = '⏳ 刷新中…';
+  showToast('正在并发检测全部平台登录状态（约 10~20 秒）…', 'info', 9000);
+  try {
+    const r = await api('/api/check-all', { method: 'POST' });
+    if (r.error) { showToast(r.error, 'err'); return; }
+    const okCount = r.okCount || 0, total = r.total || 0;
+    if (okCount === total) showToast(`✅ 刷新完成：全部 ${total} 个平台登录态有效`, 'success', 5000);
+    else if (okCount > 0) showToast(`⚠️ 刷新完成：${okCount}/${total} 个平台有效，其余需重新授权`, 'info', 6000);
+    else showToast(`❌ 刷新完成：${total} 个平台登录态均失效，请重新授权`, 'err', 6000);
+  } catch (e) {
+    showToast('刷新失败：' + e.message, 'err');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = oldText;
+    await render();
+  }
+});
+
+document.getElementById('btnExport').addEventListener('click', async () => {
+  const exportAll = await uiConfirm('导出当前所有企业的授权数据（含 Chrome profile）到桌面？');
+  if (!exportAll) return;
+  const btn = document.getElementById('btnExport');
+  btn.disabled = true;
+  btn.textContent = '⏳ 导出中…';
+  try {
+    const r = await api('/api/export', { method: 'POST' });
+    if (r.error) { showToast(r.error, 'err'); return; }
+    if (r.running && !r.started) { showToast('导出正在进行中，请稍候', 'info'); return; }
+    // 轮询导出状态，期间授权中心其他功能不受影响（后端异步执行）
+    let waited = 0;
+    while (waited < 360) {
+      await new Promise(res => setTimeout(res, 3000));
+      waited += 3;
+      const s = await api('/api/export/status');
+      if (!s.running && s.last && s.last.done) {
+        if (s.last.ok) showToast(`✅ 已导出：${s.last.path}（${s.last.sizeMb} MB），将 zip 拷到其他电脑用 import 脚本恢复即可`, 'success', 6000);
+        else showToast('导出失败：' + (s.last.error || '未知错误'), 'err');
+        return;
+      }
+    }
+    showToast('导出耗时较长，请稍后到桌面查看 zip 文件', 'info');
+  } catch (e) {
+    showToast('导出失败：' + e.message, 'err');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '📦 导出数据';
+  }
+});
+
+// 搜索框交互
+const entInput = document.getElementById('entSearch');
+entInput.addEventListener('focus', () => renderDropdown(entInput.value));
+entInput.addEventListener('input', () => {
+  if (entInput.value !== active) renderDropdown(entInput.value);
+  else renderDropdown('');
+});
+entInput.addEventListener('blur', () => { setTimeout(closeDropdown, 180); });   // 留点击余地
+document.getElementById('entDropdown').addEventListener('mousedown', (e) => {
+  const item = e.target.closest('.ent-item');
+  if (item) { switchEnt(item.dataset.name); entInput.value = item.dataset.name; closeDropdown(); return; }
+  const addBtn = e.target.closest('#ddAddEnt');
+  if (addBtn) { document.getElementById('btnAddEnt').click(); closeDropdown(); return; }
+});
+
+async function auth(platform) {
+  const r = await api('/api/auth/' + platform, { method: 'POST' });
+  if (r.error) { showToast(r.error, 'err'); return; }
+  showToast('已启动「' + platform + '」授权，请在弹出的浏览器窗口手动登录', 'info', 4000);
+  render();
+}
+
+async function check(platform) {
+  await api('/api/check/' + platform, { method: 'POST' });
+  render();
+}
+
+async function cancel(platform) {
+  if (!(await uiConfirm(`确认取消「${platform}」的当前授权？`))) return;
+  const r = await api('/api/auth/' + platform + '/cancel', { method: 'POST' });
+  showToast(r.cancelled ? '已取消「' + platform + '」' : '该平台当前未在授权', 'info');
+  await render();
+}
+
+render();
+setInterval(render, 5000);
+</script>
+
+<!-- 自定义模态框 + Toast -->
+<div id="modal" class="modal-bg" style="display:none">
+  <div class="modal-box">
+    <div id="modal-text" class="modal-text">确认操作？</div>
+    <div id="modal-input-wrap" style="display:none">
+      <input id="modal-input" class="modal-input" type="text">
+    </div>
+    <div class="modal-actions">
+      <button id="modal-cancel" class="ghost">取消</button>
+      <button id="modal-ok" class="primary">确定</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+</body>
+</html>

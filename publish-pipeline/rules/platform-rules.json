@@ -1,0 +1,800 @@
+{
+  "schema_version": 1,
+  "rule_version": "1.0.0",
+  "updated_at": "2026-12-14",
+  "description": "PublishCenter 平台内容硬线单一数据源。platforms.*.hub_preflight 是 Hub 预检视图，platforms.*.redlines 用 consumers 标记适用方，md2batch 是旧创作门视图；两侧只消费各自视图，保持现行为不变。aiDeclarationRequired 为平台级 AI 创作声明要求，缺省 true（要求声明）。",
+  "sources": [
+    "publish-pipeline/scripts/md2batch.py（PLATFORM_LIMITS / PLATFORM_REDLINE / COMMON_REDLINE / AD_WORDS / TOUTIAO_* / YIDIAN_* / SOCIAL_BRAND）",
+    "publish-pipeline/hub/worker/src/platform-rules.ts（Hub 15 平台预检）",
+    "规范/各平台写法规范.md 与 规范/发布管线-平台定论.md 的已实测条款"
+  ],
+  "rule_library": {
+    "PHONE": {
+      "pattern": "(?<!\\d)1[3-9]\\d{9}(?!\\d)",
+      "flags": "",
+      "note": "手机号（数字边界防统一社会信用代码误判）"
+    },
+    "CONTACT": {
+      "pattern": "微信|weixin|wechat|加微|扫码|QQ群|QQ\\s*裙",
+      "flags": "",
+      "note": "微信/QQ 联系方式"
+    },
+    "LINK": {
+      "pattern": "https?://|www\\.",
+      "flags": "",
+      "note": "外链（含官网 URL 与 www. 字样）"
+    },
+    "CSDN_COMPANY": {
+      "pattern": "示例企业A|示例品牌|example|geo.example|example_client_b|example_client_c",
+      "flags": "",
+      "note": "公司名/品牌词"
+    },
+    "CSDN_FIRST_PERSON": {
+      "pattern": "我们|咱们",
+      "flags": "",
+      "note": "第一人称"
+    },
+    "CSDN_CTA": {
+      "pattern": "咨询|联系我们|欢迎(联系|咨询|选购|垂询|了解)",
+      "flags": "",
+      "note": "CTA 引导"
+    },
+    "CSDN_MARKETING": {
+      "pattern": "自研|代运营|实战|落地案例",
+      "flags": "",
+      "note": "强营销词/业务暗示"
+    },
+    "BAIJIAHAO_BAIDU": {
+      "pattern": "百度",
+      "flags": "",
+      "note": "禁「百度」字样（贬损风险）"
+    },
+    "BAIJIAHAO_CONTACT_WARN": {
+      "pattern": "微信|QQ\\s*群|邮箱|热线|联系方式",
+      "flags": "",
+      "note": "联系方式字样"
+    },
+    "YIDIAN_VARIANT": {
+      "pattern": "威信|维信|QQ\\s*裙|扣扣",
+      "flags": "",
+      "note": "变体推广写法（官方守则三·9）"
+    },
+    "TOUTIAO_CTA": {
+      "pattern": "主营|代运营|联系方式|欢迎(联系|咨询|垂询|选购|了解)",
+      "flags": "",
+      "note": "服务罗列/CTA 词"
+    },
+    "SHUNQI_PHONE_WARN": {
+      "pattern": "电话|热线|致电|座机",
+      "flags": "",
+      "note": "电话类表述"
+    },
+    "COMMON_DISPARAGE_LABEL": {
+      "pattern": "外行|听不懂|看不懂|搞不懂|读不懂|学不会|小白都|傻瓜式",
+      "flags": "",
+      "note": "贬低读者：给受众贴「不懂/外行」标签"
+    },
+    "COMMON_DISPARAGE_PRESET": {
+      "pattern": "未必.{0,10}(听得懂|看得懂|搞得懂|弄得懂|听得明白)",
+      "flags": "",
+      "note": "贬低读者：「未必…听得懂」"
+    },
+    "COMMON_PATRONIZING": {
+      "pattern": "很多人不知道|多数人不知道|你可能不知道|殊不知|其实很多人|众所周知|显而易见",
+      "flags": "",
+      "note": "居高临下口吻"
+    },
+    "SHUNQI_TITLE_PRICE": {
+      "pattern": "报价|价格|费用|多少钱|收费",
+      "flags": "",
+      "note": "顺企标题含价格类词（1125 实测「收费」6/6 被拒）"
+    }
+  },
+  "platforms": {
+    "shunqi": {
+      "aiDeclarationRequired": false,
+      "aiDeclarationNote": "用户决定 2026-12-10：顺企网不要求 AI 创作声明，缺失不计入看板/台账，也不作为发布或交付缺口。",
+      "hub_preflight": {
+        "titleMax": 200,
+        "bodyMin": 200,
+        "bodyMax": 20000,
+        "coverRequired": true,
+        "coverPool": true,
+        "titlePricePattern": "报价|价格|费用|多少钱|收费"
+      },
+      "redlines": [
+        {
+          "rule": "PHONE",
+          "note": "手机号（平台原文禁，数字边界防信用代码误判）",
+          "consumers": [
+            "hub"
+          ],
+          "code": "REDLINE_PHONE"
+        },
+        {
+          "rule": "PHONE",
+          "note": "手机号（平台原文：内容不可带手机号，多次违规禁止）",
+          "consumers": [
+            "md2batch"
+          ],
+          "severity": "error"
+        },
+        {
+          "rule": "CONTACT",
+          "note": "微信/QQ 联系方式（平台原文禁）",
+          "consumers": [
+            "hub",
+            "md2batch"
+          ],
+          "code": "REDLINE_CONTACT",
+          "severity": "error"
+        },
+        {
+          "rule": "SHUNQI_PHONE_WARN",
+          "note": "电话类表述（平台原文禁带电话；确属产品名等正当用法可忽略）",
+          "consumers": [
+            "md2batch"
+          ],
+          "severity": "warn"
+        }
+      ]
+    },
+    "xiaohongshu": {
+      "hub_preflight": {
+        "titleMax": 20,
+        "bodyMin": 1,
+        "bodyMax": 1000,
+        "coverRequired": true
+      },
+      "redlines": [
+        {
+          "rule": "PHONE",
+          "note": "手机号（平台原文禁，数字边界防信用代码误判）",
+          "consumers": [
+            "hub"
+          ],
+          "code": "REDLINE_PHONE"
+        },
+        {
+          "rule": "CONTACT",
+          "note": "微信/QQ 联系方式（平台原文禁）",
+          "consumers": [
+            "hub"
+          ],
+          "code": "REDLINE_CONTACT"
+        },
+        {
+          "rule": "LINK",
+          "note": "小红书禁任何链接",
+          "consumers": [
+            "hub"
+          ],
+          "code": "REDLINE_LINK"
+        }
+      ]
+    },
+    "yidian": {
+      "hub_preflight": {
+        "titleMax": 120,
+        "bodyMax": 20000,
+        "titleSpecialPattern": "[§№☆★○●◎◇◆□■△▲※♨✅☀★㊣♛]"
+      },
+      "redlines": [
+        {
+          "rule": "PHONE",
+          "note": "手机号（平台原文禁，数字边界防信用代码误判）",
+          "consumers": [
+            "hub"
+          ],
+          "code": "REDLINE_PHONE"
+        },
+        {
+          "rule": "CONTACT",
+          "note": "微信/QQ 联系方式（平台原文禁）",
+          "consumers": [
+            "hub"
+          ],
+          "code": "REDLINE_CONTACT"
+        },
+        {
+          "rule": "LINK",
+          "note": "一点号正文零外链",
+          "consumers": [
+            "hub"
+          ],
+          "code": "REDLINE_LINK"
+        },
+        {
+          "rule": "YIDIAN_VARIANT",
+          "note": "变体推广写法（官方《一点号用户守则》三·9 明令禁止）",
+          "consumers": [
+            "md2batch",
+            "hub"
+          ],
+          "severity": "error",
+          "code": "REDLINE_YIDIAN_VARIANT"
+        }
+      ]
+    },
+    "baijiahao": {
+      "hub_preflight": {
+        "titleMax": 64,
+        "bodyMax": 20000,
+        "titleMin": 2
+      },
+      "redlines": [
+        {
+          "rule": "PHONE",
+          "note": "手机号（平台原文禁，数字边界防信用代码误判）",
+          "consumers": [
+            "hub"
+          ],
+          "code": "REDLINE_PHONE"
+        },
+        {
+          "rule": "BAIJIAHAO_BAIDU",
+          "note": "禁「百度」字样（贬损风险，提搜索用中性「传统搜索引擎」）",
+          "consumers": [
+            "md2batch",
+            "hub"
+          ],
+          "severity": "error",
+          "code": "REDLINE_BAIJIAHAO_BAIDU"
+        },
+        {
+          "rule": "PHONE",
+          "note": "正文禁手机号（1029 用户定：百家号落款只留公司名+地址，见 规范/各平台写法规范.md 3.7）",
+          "consumers": [
+            "md2batch"
+          ],
+          "severity": "error"
+        },
+        {
+          "rule": "BAIJIAHAO_CONTACT_WARN",
+          "note": "联系方式字样（百家号落款只留公司名+地址；「电话」不扫——示例企业A有「电话营销系统」这类正当产品词）",
+          "consumers": [
+            "md2batch"
+          ],
+          "severity": "warn"
+        }
+      ]
+    },
+    "csdn": {
+      "hub_preflight": {
+        "titleMax": 120,
+        "bodyMax": 20000,
+        "imageMaxBytes": 4718592
+      },
+      "redlines": [
+        {
+          "rule": "PHONE",
+          "note": "手机号（平台原文禁，数字边界防信用代码误判）",
+          "consumers": [
+            "hub"
+          ],
+          "code": "REDLINE_PHONE"
+        },
+        {
+          "rule": "CONTACT",
+          "note": "微信/QQ 联系方式（平台原文禁）",
+          "consumers": [
+            "hub"
+          ],
+          "code": "REDLINE_CONTACT"
+        },
+        {
+          "rule": "CSDN_COMPANY",
+          "note": "公司名/品牌词",
+          "consumers": [
+            "md2batch"
+          ],
+          "severity": "error"
+        },
+        {
+          "rule": "CSDN_FIRST_PERSON",
+          "note": "第一人称",
+          "consumers": [
+            "md2batch"
+          ],
+          "severity": "error"
+        },
+        {
+          "rule": "LINK",
+          "note": "外链（含官网 URL）",
+          "consumers": [
+            "md2batch"
+          ],
+          "severity": "error"
+        },
+        {
+          "rule": "CSDN_CTA",
+          "note": "CTA 引导",
+          "consumers": [
+            "md2batch"
+          ],
+          "severity": "error"
+        },
+        {
+          "rule": "CSDN_MARKETING",
+          "note": "强营销词/业务暗示",
+          "consumers": [
+            "md2batch"
+          ],
+          "severity": "error"
+        }
+      ]
+    },
+    "bilibili": {
+      "hub_preflight": {
+        "titleMax": 120,
+        "bodyMax": 20000,
+        "imageMaxBytes": 2097152
+      },
+      "redlines": [
+        {
+          "rule": "PHONE",
+          "note": "手机号（平台原文禁，数字边界防信用代码误判）",
+          "consumers": [
+            "hub"
+          ],
+          "code": "REDLINE_PHONE"
+        },
+        {
+          "rule": "CONTACT",
+          "note": "微信/QQ 联系方式（平台原文禁）",
+          "consumers": [
+            "hub"
+          ],
+          "code": "REDLINE_CONTACT"
+        }
+      ]
+    },
+    "sohu": {
+      "hub_preflight": {
+        "titleMax": 120,
+        "bodyMax": 20000
+      },
+      "redlines": [
+        {
+          "rule": "PHONE",
+          "note": "手机号（平台原文禁，数字边界防信用代码误判）",
+          "consumers": [
+            "hub"
+          ],
+          "code": "REDLINE_PHONE"
+        },
+        {
+          "rule": "CONTACT",
+          "note": "微信/QQ 联系方式（平台原文禁）",
+          "consumers": [
+            "hub"
+          ],
+          "code": "REDLINE_CONTACT"
+        },
+        {
+          "rule": "LINK",
+          "note": "搜狐零外链",
+          "consumers": [
+            "hub"
+          ],
+          "code": "REDLINE_LINK"
+        },
+        {
+          "rule": "LINK",
+          "note": "正文零外链（含官网 URL 与 www. 字样）",
+          "consumers": [
+            "md2batch"
+          ],
+          "severity": "error"
+        }
+      ]
+    },
+    "toutiao": {
+      "hub_preflight": {
+        "titleMax": 120,
+        "bodyMax": 20000,
+        "titleTabooPattern": "揭秘|内幕|真相|智商税|水有多深|坑|骗局|竟然是|惊呆|震惊",
+        "brandDensityRef": "toutiao_brand"
+      },
+      "redlines": [
+        {
+          "rule": "PHONE",
+          "note": "手机号（平台原文禁，数字边界防信用代码误判）",
+          "consumers": [
+            "hub"
+          ],
+          "code": "REDLINE_PHONE"
+        },
+        {
+          "rule": "CONTACT",
+          "note": "微信/QQ 联系方式（平台原文禁）",
+          "consumers": [
+            "hub"
+          ],
+          "code": "REDLINE_CONTACT"
+        },
+        {
+          "rule": "LINK",
+          "note": "正文零外链（官方：文末禁电话/微信/二维码/营销链接）",
+          "consumers": [
+            "md2batch",
+            "hub"
+          ],
+          "severity": "error",
+          "code": "REDLINE_LINK"
+        },
+        {
+          "rule": "TOUTIAO_CTA",
+          "note": "服务罗列/CTA 词——营销软文特征，0917 实测会被限流为不对外公开（改知识型、品牌只轻带一句）",
+          "consumers": [
+            "md2batch",
+            "hub"
+          ],
+          "severity": "error",
+          "code": "TOUTIAO_CTA"
+        },
+        {
+          "rule": "CSDN_FIRST_PERSON",
+          "note": "第一人称口吻（头条改第三人称科普；确属泛化用法可忽略）",
+          "consumers": [
+            "md2batch"
+          ],
+          "severity": "warn"
+        }
+      ]
+    },
+    "zhihu": {
+      "hub_preflight": {
+        "titleMax": 120,
+        "bodyMax": 20000,
+        "titleTabooPattern": "我按现场|按现场讲|踩过坑讲",
+        "brandDensityRef": "toutiao_brand"
+      },
+      "redlines": [
+        {
+          "rule": "PHONE",
+          "note": "手机号（平台原文禁，数字边界防信用代码误判）",
+          "consumers": [
+            "hub"
+          ],
+          "code": "REDLINE_PHONE"
+        }
+      ]
+    },
+    "netease": {
+      "hub_preflight": {
+        "titleMax": 120,
+        "bodyMax": 20000,
+        "coverRequired": true,
+        "titleMin": 12,
+        "titleNoPeriod": true,
+        "titleNoEmoji": true
+      },
+      "redlines": [
+        {
+          "rule": "PHONE",
+          "note": "手机号（平台原文禁，数字边界防信用代码误判）",
+          "consumers": [
+            "hub"
+          ],
+          "code": "REDLINE_PHONE"
+        },
+        {
+          "rule": "CONTACT",
+          "note": "微信/QQ 联系方式（平台原文禁）",
+          "consumers": [
+            "hub"
+          ],
+          "code": "REDLINE_CONTACT"
+        }
+      ]
+    },
+    "weixin": {
+      "hub_preflight": {
+        "titleMax": 120,
+        "bodyMax": 20000
+      },
+      "redlines": [
+        {
+          "rule": "PHONE",
+          "note": "手机号（平台原文禁，数字边界防信用代码误判）",
+          "consumers": [
+            "hub"
+          ],
+          "code": "REDLINE_PHONE"
+        }
+      ]
+    },
+    "weibo": {
+      "hub_preflight": {
+        "titleMax": 120,
+        "bodyMax": 2000
+      },
+      "redlines": [
+        {
+          "rule": "PHONE",
+          "note": "手机号（平台原文禁，数字边界防信用代码误判）",
+          "consumers": [
+            "hub"
+          ],
+          "code": "REDLINE_PHONE"
+        },
+        {
+          "rule": "CONTACT",
+          "note": "微信/QQ 联系方式（平台原文禁）",
+          "consumers": [
+            "hub"
+          ],
+          "code": "REDLINE_CONTACT"
+        }
+      ]
+    },
+    "douyin": {
+      "hub_preflight": {
+        "titleMax": 20,
+        "bodyMax": 4000,
+        "imageMax": 10
+      },
+      "redlines": [
+        {
+          "rule": "PHONE",
+          "note": "手机号（平台原文禁，数字边界防信用代码误判）",
+          "consumers": [
+            "hub"
+          ],
+          "code": "REDLINE_PHONE"
+        },
+        {
+          "rule": "CONTACT",
+          "note": "微信/QQ 联系方式（平台原文禁）",
+          "consumers": [
+            "hub"
+          ],
+          "code": "REDLINE_CONTACT"
+        }
+      ]
+    },
+    "kuaishou": {
+      "hub_preflight": {
+        "titleMax": 120,
+        "bodyMax": 500,
+        "bodyCountTitleTwice": true
+      },
+      "redlines": [
+        {
+          "rule": "PHONE",
+          "note": "手机号（平台原文禁，数字边界防信用代码误判）",
+          "consumers": [
+            "hub"
+          ],
+          "code": "REDLINE_PHONE"
+        },
+        {
+          "rule": "CONTACT",
+          "note": "微信/QQ 联系方式（平台原文禁）",
+          "consumers": [
+            "hub"
+          ],
+          "code": "REDLINE_CONTACT"
+        }
+      ]
+    },
+    "channels": {
+      "hub_preflight": {
+        "titleMax": 22,
+        "bodyMax": 1000
+      },
+      "redlines": [
+        {
+          "rule": "PHONE",
+          "note": "手机号（平台原文禁，数字边界防信用代码误判）",
+          "consumers": [
+            "hub"
+          ],
+          "code": "REDLINE_PHONE"
+        },
+        {
+          "rule": "CONTACT",
+          "note": "微信/QQ 联系方式（平台原文禁）",
+          "consumers": [
+            "hub"
+          ],
+          "code": "REDLINE_CONTACT"
+        }
+      ]
+    }
+  },
+  "md2batch": {
+    "limits": {
+      "baijiahao": {
+        "title_min": 2,
+        "title_max": 64,
+        "src": "官方编辑器 placeholder「请输入标题（2 - 64字）」0914 登录态实测"
+      },
+      "netease": {
+        "title_min": 12,
+        "title_no_period": true,
+        "title_no_emoji": true,
+        "src": "官方《封面标题优化指南》：标题不少于 12 字、主谓宾齐全、不使用句号、禁 emoji 与特殊符号"
+      },
+      "xiaohongshu": {
+        "title_max": 20,
+        "body_max": 1000,
+        "src": "实测口径（平台无官方数字，多篇运营帖一致）"
+      },
+      "douyin": {
+        "title_max": 20,
+        "body_max": 4000,
+        "image_max": 10,
+        "src": "用户 2026-12-14 定稿口径：常规图文正文 ≤4000 字、图 ≤10 张（长图文同口径 4000 字/10 图）；旧记录「官方只公开长图文 8000 字+30 图」同日作废"
+      },
+      "kuaishou": {
+        "body_max": 500,
+        "body_safe": 430,
+        "body_count_title_twice": true,
+        "src": "适配器硬限 500（实测）+ 0911 批次实测安全线 430（标题在正文首行重复计入）"
+      },
+      "channels": {
+        "title_max": 22,
+        "body_max": 1000,
+        "src": "实测口径（创作页 placeholder「填写标题，22个字符内」实读）"
+      },
+      "weibo": {
+        "body_max": 2000,
+        "src": "适配器硬限（实测）"
+      }
+    },
+    "common_redlines": [
+      {
+        "rule": "COMMON_DISPARAGE_LABEL",
+        "severity": "error",
+        "note": "贬低读者：给受众贴「不懂/外行」标签（0921 用户定；改成中性陈述，如「不同母语的观众」「多数人会忽略」）"
+      },
+      {
+        "rule": "COMMON_DISPARAGE_PRESET",
+        "severity": "error",
+        "note": "贬低读者：「未必…听得懂」＝预设受众不懂（0921 用户点名的原句，改成中性陈述）"
+      },
+      {
+        "rule": "COMMON_PATRONIZING",
+        "severity": "warn",
+        "note": "居高临下口吻（0921 用户定；改成平铺直叙的事实陈述，不要预设读者不知道）"
+      }
+    ],
+    "ad_words": [
+      "绝对",
+      "永久",
+      "权威",
+      "一流",
+      "顶级",
+      "首家",
+      "最好",
+      "最佳"
+    ],
+    "link_keep_platforms": [
+      "weixin"
+    ],
+    "shunqi_title_price": {
+      "rule": "SHUNQI_TITLE_PRICE",
+      "note": "顺企网标题含价格类词（1029 实测被退「系统检测您标题中含有价格信息，请填写报价信息」）——改「服务包含哪几段」「怎么拆开算」等不带价格词的问法；正文不受此限"
+    },
+    "toutiao_brand": {
+      "other_max": 2,
+      "other_pattern": "示例企业A|示例品牌|example_client_a|example_client_b|example_client_c|示例企业D|example_client_d",
+      "own_by_enterprise": {
+        "示例企业A": {
+          "re": "示例企业A",
+          "max": 1
+        },
+        "示例企业D": {
+          "re": "示例企业D",
+          "max": 1
+        },
+        "示例企业E": {
+          "re": "示例企业E线材|示例企业E|亿迈特|emarket|万上",
+          "max": 1
+        },
+        "示例企业B": {
+          "re": "示例企业B",
+          "max": null
+        }
+      }
+    },
+    "yidian": {
+      "title_special_pattern": "[§№☆★○●◎◇◆□■△▲※♨✅☀★㊣♛]",
+      "promo_max": 50,
+      "aigc_mark_pattern": "内容由AI生成合成|AI生成合成|AI辅助生成|AI 辅助生成"
+    },
+    "social_brand": {
+      "platforms": [
+        "baijiahao",
+        "sohu",
+        "weixin"
+      ],
+      "by_enterprise": {
+        "示例企业D": [
+          "示例企业D|广东示例企业D工程有限公司",
+          "示例企业D"
+        ],
+        "示例企业A": [
+          "示例企业A|东莞市示例企业A有限公司",
+          "示例企业A"
+        ]
+      }
+    },
+    "image": {
+      "count": 3,
+      "positions": [
+        25,
+        50,
+        75
+      ],
+      "min_before_first": 2,
+      "first_warn_below_pct": 15,
+      "last_warn_above_pct": 90,
+      "text_match": {
+        "enabled": true,
+        "level_source": "企业配图/<企业>/配图标签.json#图文一致.生效"
+      }
+    },
+    "toutiao_title_taboo_pattern": "揭秘|内幕|真相|智商税|水有多深|坑|骗局|竟然是|惊呆|震惊",
+    "enterprise_toutiao_title_taboo": {
+      "示例企业A": [
+        "AI客服|该由谁回答",
+        "1022 实测：这类「服务商自问自答」口吻的头条稿被平台判「该内容不支持分享」（visLevel=15；同批另一选题正常公开、账号无处罚）。换客户侧问题切口，例如「客户在AI里问供应商，看到的是你旧版本的资料」"
+      ]
+    },
+    "zhihu_title_taboo_pattern": "我按现场|按现场讲|踩过坑讲",
+    "shunqi_title_morphology": {
+      "tail_sep": " ",
+      "tail_window": 6,
+      "enterprises": {
+        "示例企业D": {
+          "product": {
+            "position": "suffix",
+            "brand": "示例企业D",
+            "no_question_pattern": "怎么|怎样|如何|哪一|哪几|哪些|哪儿|哪里|多少|好不好|是不是|差在哪|算不算|能不能|吗|呢|？",
+            "no_question_note": "顺企产品标题不得带疑问词（1201 用户定：地域+品类商业词打头＋可证实的工程事实短语＋品牌尾缀，问句挪正文，问答式只给新闻）；判据正本＝md2batch.SHUNQI_TITLE_NO_QWORD",
+            "benefit_min": 4
+          },
+          "news": {
+            "position": "suffix",
+            "brand": "示例企业D"
+          }
+        },
+        "示例企业A": {
+          "product": {
+            "position": "middle",
+            "brand": "示例企业A"
+          },
+          "news": {
+            "position": "suffix",
+            "brand": "示例企业A"
+          }
+        },
+        "示例企业E": {
+          "product": {
+            "position": "suffix",
+            "brand": "示例企业E线材",
+            "no_question_pattern": "怎么|怎样|如何|哪一|哪几|哪些|哪儿|哪里|多少|好不好|是不是|差在哪|算不算|能不能|吗|呢|？",
+            "no_question_note": "顺企产品标题不得带疑问词（1203 用户重申：产品写业务关键词组合、搜索量更高，问句只给新闻；判据正本＝md2batch.SHUNQI_TITLE_NO_QWORD）"
+          },
+          "news": {
+            "position": "suffix",
+            "brand": "示例企业E线材"
+          }
+        }
+      }
+    },
+    "ai_label": {
+      "text": "说明：本文含 AI 辅助整理内容，已按平台要求标注。",
+      "mode": "optional",
+      "in_body": false,
+      "level": "off",
+      "policy_note": "AI 标识不是必填：正文标准行可有可无，不拦不警；平台有勾选项则自动勾选，无入口跳过",
+      "position": "1214：文末/正文位置均不再强制——1202「文末独立一段」与 1203「正文任何位置都不出现」都不是现行口径",
+      "scope": "全平台正文（含 example/示例企业F 官网、GEO 付费媒体）；平台后台有「AI 声明／创作来源／作品声明」等已核实勾选项时由适配器自动勾选，无入口跳过、不猜选择器、不阻断",
+      "note": "1214 用户最终口径：AI 标识不是必填。md2batch 只保留识别（has_ai_label），不强制、不告警、不拦截；适配器侧已核实的自动勾选保持不变（百家号 aigc_bjh_status.is_checked=1、头条 info_source.source_type=3、知乎 creationStatement=ai_creation/open），搜狐 creationStatement='0'（无需声明）与抖音仅确认弹窗保持现状不猜；其余平台无入口跳过。一点号官方要求的「内容由AI生成合成」行仍由 yidian_check 单独执行，不属本条"
+    }
+  }
+}

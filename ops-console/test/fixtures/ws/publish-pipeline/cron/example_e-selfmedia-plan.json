@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "enterprise": "测试示例企业E",
+  "total": 1200,
+  "start": "2026-11-16",
+  "end": "2027-11-19",
+  "platforms": ["baijiahao", "sohu", "zhihu"],
+  "preZhihuPerDay": 6,
+  "postZhihuPerDay": 8,
+  "taperFrom": "2027-03-01",
+  "taperPerDay": 4,
+  "notes": "SECRET-NOTE"
+}

@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-14",
+  "overall": { "level": "warn", "label": "预警" },
+  "kpi": {
+    "created": 53,
+    "published": 251,
+    "failed": 5,
+    "missing": 45,
+    "draft": 4
+  }
+}

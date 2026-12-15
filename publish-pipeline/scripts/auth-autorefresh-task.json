@@ -1,0 +1,11 @@
+{
+  "taskName": "PublishCenter-AuthAutoRefresh",
+  "time": "03:20:00",
+  "_timeWhy": "1111 用户定「早六点自动化再早些开始」⇒ 发布班 06:00→05:00，本任务随之 04:40→03:20（旧值 04:40 就地作废，它当时的存在理由就是「06:00 发布班前留缓冲」，见 规范/发布管线-9876与实例.md「登录态临期自动重登」节）。留 100 分钟缓冲（≥ 册里要求的 80），且避开 03:40 的 sq_free_pool_probe 与 04:05 的 InboxPrune。改这个值只改本行，注册＝powershell -File install_auth_autorefresh_task.ps1 -Apply（⚠ 该 ps1 以 param 开头，不能走 run_ps1_utf8.py 包装器）。",
+  "nodeExe": "runtime\\node\\node.exe",
+  "script": "publish-pipeline\\auth-manager\\auto-refresh.js",
+  "argument": "--ents 示例企业A,示例企业B --always weixin",
+  "_argumentWhy": "⚠ 企业范围必须限定「本机负责的企业」——公司机存着客户机 profile 的 0929 代授权拷贝，不限定会从错误 IP 重登、把客户机在线会话挤掉（正本判据＝规范/发布管线-9876与实例.md「登录态临期自动重登」节）。`--always weixin`＝1030 用户定选项②：公众号的 slave_sid/data_ticket 是会话级 Cookie，实例一回收就没了，而登记簿按 Cookie 到期日算的「预计到期」还剩 3 天 ⇒ 48h 阈值永远轮不到它（1030 实测：卡片 11-02 到期、04:40 不在候选、06:21 发草稿时已红、5 篇草稿整节跳过）。--always 不看阈值、先做一次**只读**实测，绿就一行 ALWAYS-OK 走人、绝不对还绿着的会话跑 --login。",
+  "_fileWhy": "本文件存在的唯一理由：install_auth_autorefresh_task.ps1 必须保持纯 ASCII（GBK 控制台会把中文切碎，见 规范/Windows脚本与编码规范.md），所以带中文的任务命令行放在这里，由 ps1 以 UTF-8 读入后拼。改命令行只改本文件的 argument，别去改 ps1。",
+  "_apply": "runtime\\python\\python.exe 工具脚本\\run_ps1_utf8.py publish-pipeline\\scripts\\install_auth_autorefresh_task.ps1 -Apply"
+}

@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "updatedAt": "2026-12-14T03:00:00.000Z",
+  "days": [
+    {
+      "date": "2026-12-13",
+      "checked_at": "2026-12-13T03:00:00.000Z",
+      "verdict": "OK",
+      "gates": { "ok": true, "total": 9, "failed": [] },
+      "sections": [
+        { "id": "example_a.create", "client": "示例企业A", "title": "创作", "planned": 17, "actual": 17, "diff": 0, "unit": "篇", "verdict": "OK" }
+      ]
+    },
+    {
+      "date": "2026-12-14",
+      "checked_at": "2026-12-14T03:00:00.000Z",
+      "verdict": "MISMATCH",
+      "gates": { "ok": false, "total": 9, "failed": ["g1"] },
+      "sections": [
+        { "id": "example_a.create", "client": "示例企业A", "title": "创作", "planned": 17, "actual": 16, "diff": -1, "unit": "篇", "verdict": "FAIL", "note": "少 1 篇" },
+        { "id": "sys.preflight", "client": "_system", "title": "前置", "planned": null, "actual": null, "diff": null, "unit": "", "verdict": "OK" }
+      ]
+    }
+  ]
+}

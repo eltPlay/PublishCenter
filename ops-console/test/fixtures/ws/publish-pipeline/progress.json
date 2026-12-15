@@ -1,0 +1,32 @@
+{
+  "测试企业:task-a:shunqi": {
+    "status": "done",
+    "url": "https://example.com/news/1.asp?pv_exp=123&pv_sig=SECRETSIG&keep=1",
+    "mode": "publish",
+    "ts": 1765000000000
+  },
+  "测试企业:task-a:sohu": {
+    "status": "failed",
+    "url": "",
+    "mode": "publish",
+    "ts": 1765000100000
+  },
+  "测试企业:task-b:weixin": {
+    "status": "retry",
+    "url": "https://example.com/news/2.asp?token=REDACTED",
+    "mode": "draft",
+    "ts": 1765000200000
+  },
+  "第二企业:task-c:baijiahao": {
+    "status": "blocked",
+    "url": "",
+    "mode": "publish",
+    "ts": 1765000300000
+  },
+  "第二企业:task-d:sohu": {
+    "status": "done",
+    "url": "https://example.com/news/4.asp",
+    "mode": "publish",
+    "ts": 1765000400000
+  }
+}

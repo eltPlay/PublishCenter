@@ -1,0 +1,2556 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- 0917：本页没有图标文件，浏览器却会自动请求 /favicon.ico → 控制台常驻一条 404 红字（易让人忽略真错误，
+     也让页面冒烟检查假红）。这行让浏览器不发该请求。 -->
+<link rel="icon" href="data:,">
+<!-- 0918 改版：更名「发布中枢 PubHub」——跨 Agent（WorkBuddy / Trae / ZCode / Codex / DeepSeek Harness）
+     共享登录态与发布看板，名字不再绑单一 Agent。 -->
+<!-- 0921 再更名「**发布中心**」并**去掉英文标 PubHub**（用户：「中枢有点拗口，统一叫发布中心」； ports.js
+     的 9876 标签与 platforms.js 头注释本来就叫「发布中心」，这次是把界面拉回代码的说法）。
+     ⚠ 改名片段＝五处：本 title + h1 + 文末 sr-only + .brand-mark 的 title + .foot。
+     ⚠ 改完必跑 `runtime\node\node.exe runtime\selfcheck.js` 的第 7 节——它按 <title> 认 9876 是不是本服务，
+     名字对不上会报黄「9876 被占用但不是发布中心页面」（假警报）。 -->
+<!-- 0918 v2 界面重设计：设计令牌 v2（圆角/间距/动效/层级四组）＋ 状态色纪律（已授权=中性底，
+     tint 只给异常/进行中）＋ 卡片寿命进度条 ＋ 过滤 chip ＋ 进度区状态图标化。零功能回退，
+     改版前备份 = 同目录 index-unified.v2-pre-20260918.bak。 -->
+<!-- 0918 v3 人工补发重排：废掉左右两列（右列底部留白）与 v2 的虚线步骤连接，改纵向流——
+     ①文档行三栏（拖入/标题摘要/配图）→ ②平台整宽 → ③通栏底部提交条（模式+按钮）。id 全保留。 -->
+<!-- 0918 v5 视觉打磨（零功能改动，改版前备份 = 同目录 index-unified.v5-pre-20260918.bak）：
+     品牌标 52px 立体渐变 + 图标换 Lucide share-2；tonal 按钮同色系描边；subnav 改 segmented 胶囊轨道；
+     导航跳转 scroll-margin-top 改 JS 量头高（修「跳转对不上、标题被遮」）；撤销钮默认淡红（推翻 v2 灰降噪）；
+     「范围」select 胶囊化（appearance:none + 内嵌 chevron）；卡片 halo 双主题分档（亮 .30 加强 / 暗 .11 去泛光）；
+     统计卡芯片同色描边；平台图标渐变底。仍守扁平纪律：拟物高光只给品牌标，不进按钮体系。 -->
+<!-- 0918 v6：「范围」下拉换自制胶囊弹层——原生 select 的选项列表浏览器渲染换不了皮（用户截图反馈仍是白方框）；
+     触发钮沿用 .pill-select 胶囊皮，弹层/选项复用企业下拉同款（选项居中、不带「当前」badge——0918 用户定）；id=feedRange 的 value/change 契约不变。 -->
+<title>发布中心 · 多平台授权与发布看板</title>
+<style>
+  /* ===== 设计令牌（亮/暗双主题，全站只取变量，不写死色值）===== */
+  /* 1112 现代简约调色板：更亮的品牌色、更大的圆角、更柔和的阴影 */
+  :root{
+    --bg:#fafbfc; --card:#ffffff; --soft:#f4f6f9; --border:#e4e7ec; --border2:#d1d5db;
+    --text:#1f2937; --muted:#6b7280; --muted2:#9ca3af;
+    --pri:#6366f1; --pri-deep:#4f46e5; --pri-bg:#eef2ff; --pri-bd:#c7d2fe;
+    --ok:#10b981; --ok-bg:#ecfdf5; --ok-bd:#a7f3d0;
+    --warn:#d97706; --warn-bg:#fffbeb; --warn-bd:#fde68a;
+    --bad:#ef4444; --bad-bg:#fef2f2; --bad-bd:#fecaca;
+    --vio:#8b5cf6; --vio-bg:#f5f3ff; --vio-bd:#ddd6fe;
+    /* tonal 按钮色阶 */
+    --tonal-pri:#e0e7ff;   --tonal-pri-h:#c7d2fe;   --tonal-pri-fg:#4338ca;
+    --tonal-gray:#e5e7eb;  --tonal-gray-h:#d1d5db;  --tonal-gray-fg:#374151;
+    --tonal-red:#fee2e2;   --tonal-red-h:#fecaca;   --tonal-red-fg:#b91c1c;
+    --tonal-vio:#ede9fe;   --tonal-vio-h:#ddd6fe;   --tonal-vio-fg:#6d28d9;
+    --tonal-ok:#d1fae5;    --tonal-ok-h:#a7f3d0;    --tonal-ok-fg:#047857;
+    --tonal-sky:#dbeafe;   --tonal-sky-h:#bfdbfe;   --tonal-sky-fg:#1d4ed8;
+    --ok-dis-bg:#d1fae5; --ok-dis-fg:#6b9b8a;
+    --stat-ico-bg:#ffffff;
+    --ok-halo:rgba(16,185,129,.12); --bad-halo:rgba(239,68,68,.10); --pri-halo:rgba(99,102,241,.12);
+    --shadow-sm:0 1px 2px rgba(16,24,40,.04),0 1px 3px rgba(16,24,40,.05);
+    --shadow-md:0 4px 14px -4px rgba(16,24,40,.07),0 2px 6px -2px rgba(16,24,40,.04);
+    --shadow-lg:0 16px 40px -12px rgba(16,24,40,.12),0 4px 10px -4px rgba(16,24,40,.05);
+    --ring:0 0 0 3px rgba(99,102,241,.15);
+    --header-bg:rgba(250,251,252,.88);
+    /* 1112：圆角全面加大，更圆润现代 */
+    --r1:10px; --r2:14px; --r3:20px; --r-pill:999px;
+    --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:20px; --s6:24px; --s8:32px;
+    --dur-1:120ms; --dur-2:200ms; --dur-3:280ms;
+    --ease-std:cubic-bezier(.4,0,.2,1); --ease-out:cubic-bezier(.16,1,.3,1);
+    --z-header:60; --z-dropdown:70; --z-modal:90; --z-toast:100;
+  }
+  [data-theme="dark"]{
+    --bg:#0b1220; --card:#141d33; --soft:#101830; --border:#243350; --border2:#2f4166;
+    --text:#e9edf7; --muted:#93a0c0; --muted2:#66739a;
+    --pri:#8b93ff; --pri-deep:#b9beff; --pri-bg:rgba(139,147,255,.13); --pri-bd:#3a4780;
+    --ok:#34d399; --ok-bg:rgba(52,211,153,.13); --ok-bd:#1f5c46;
+    --warn:#f5b453; --warn-bg:rgba(245,180,83,.13); --warn-bd:#6b4c1e;
+    --bad:#f97066; --bad-bg:rgba(249,112,102,.13); --bad-bd:#6e2c26;
+    --vio:#a78bfa; --vio-bg:rgba(167,139,250,.13); --vio-bd:#4a3a7d;
+    --tonal-pri:#2b3560;   --tonal-pri-h:#34406f;   --tonal-pri-fg:#c3c9ff;
+    --tonal-gray:#273250;  --tonal-gray-h:#303c5e;  --tonal-gray-fg:#aeb9d6;
+    --tonal-red:#4b2a2a;   --tonal-red-h:#5a3232;   --tonal-red-fg:#fda29b;
+    --tonal-vio:#37295c;   --tonal-vio-h:#43316e;   --tonal-vio-fg:#cdb7fb;
+    --tonal-ok:#1c3f34;    --tonal-ok-h:#245043;    --tonal-ok-fg:#7fe0b8;
+    --tonal-sky:#153349;   --tonal-sky-h:#1b415d;   --tonal-sky-fg:#8ecbf2;
+    --ok-dis-bg:#24443a; --ok-dis-fg:#7fa898;
+    --stat-ico-bg:rgba(255,255,255,.07);
+    --ok-halo:rgba(52,211,153,.11); --bad-halo:rgba(249,112,102,.11); --pri-halo:rgba(139,147,255,.12);   /* 0918 v5：暗主题收敛去泛光 */
+    --shadow-sm:0 1px 2px rgba(0,0,0,.3);
+    --shadow-md:0 4px 14px -2px rgba(0,0,0,.4);
+    --shadow-lg:0 14px 36px -8px rgba(0,0,0,.55);
+    --ring:0 0 0 3px rgba(139,147,255,.22);
+    --header-bg:rgba(11,18,32,.84);
+    --track-bg:#0f1730; --track-on-bg:#243156;   /* 0918 v5：暗主题轨道=深轨/亮块（激活块比轨道亮才凸出） */
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;scroll-behavior:smooth}
+  body{
+    font-family:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","Microsoft YaHei",system-ui,-apple-system,"PingFang SC","Noto Sans SC",sans-serif;
+    color:var(--text);font-size:13.5px;letter-spacing:0;line-height:1.6;min-height:100vh;
+    background:var(--bg);
+    transition:background var(--dur-3),color var(--dur-3);
+  }
+
+  /* ===== 顶部吸顶栏（品牌 + 企业切换 + 全局动作；第二行分区导航）===== */
+  .top{position:sticky;top:0;z-index:var(--z-header);background:var(--header-bg);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border-bottom:1px solid var(--border)}
+  .top-inner{max-width:1240px;margin:0 auto;padding:12px 22px 10px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:12px;min-width:0}
+  /* 0918 用户反馈「发布中枢的字体图标有点小，不够大气」→ 品牌标 42→50px、图标 22→27px、标题 20→22px */
+  /* 0918 v5 再反馈「图标怪怪的、不够立体大气」→ 52px + 圆角 14px + 三色纵深渐变 +
+     inset 顶部高光/底部内影（立体感只给品牌标，按钮体系仍守扁平纪律）+ 图标换 Lucide share-2
+     （⚠ 0921 该图标已换成 radio-tower，见 .brand-mark 处；尺寸/渐变这套沿用） */
+  /* 0921 品牌标换色调（用户：紫色那版「还是不太好看，换个不同色调的」）：靛紫渐变 → **青蓝**（#22d3ee→#0284c7→#2563eb）。
+     选它的理由：①与页面主色 --pri 靛蓝同族，亮/暗两主题都压得住；②不撞状态色纪律——绿=已授权、红=登录态异常、
+     琥珀=待处理、天蓝=「检测」按钮，青蓝只此一处，不会让人误读成某种状态。投影色跟着换成同族 rgb，别留紫色投影（边缘发灰）。 */
+  .brand-mark{width:52px;height:52px;border-radius:14px;flex-shrink:0;display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(140deg,#22d3ee 0%,#0284c7 52%,#2563eb 100%);
+    box-shadow:0 8px 20px -6px rgba(2,132,199,.5),inset 0 1.5px 0 rgba(255,255,255,.32),inset 0 -2px 5px rgba(12,40,90,.35)}
+  .brand-mark svg{width:28px;height:28px;color:#fff;filter:drop-shadow(0 1px 1.5px rgba(35,20,90,.45))}
+  .brand h1{font-size:22px;font-weight:750;letter-spacing:-.2px;display:flex;align-items:center;gap:9px;flex-wrap:wrap;line-height:1.25}
+  .badge{font-size:11px;font-weight:600;color:var(--pri-deep);background:var(--pri-bg);
+    border:1px solid var(--pri-bd);border-radius:var(--r-pill);padding:2.5px 11px;letter-spacing:.4px}
+  .brand .sub{font-size:12px;color:var(--muted);margin-top:2px}
+  .brand .sub b{color:var(--pri-deep);font-weight:600}
+  .head-actions{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  /* 顶部动作按钮：图标统一放大到 15px（0918，配合四类动作各自成色，一眼分辨） */
+  .head-actions button svg{width:15px;height:15px}
+  .lbl{font-size:12.5px;color:var(--muted);font-weight:500}
+
+  select,input,textarea{
+    background:var(--card);border:1px solid var(--border2);border-radius:var(--r1);color:var(--text);
+    padding:8px 12px;font-size:13px;outline:none;font-family:inherit;transition:border-color var(--dur-1),box-shadow var(--dur-1);
+  }
+  select:focus,input:focus,textarea:focus{border-color:var(--pri);box-shadow:var(--ring)}
+
+  /* 0918 v5：胶囊下拉（「范围」等）——原生方框 select 与全站胶囊语言不搭（用户反馈「胶囊下拉栏搭配方框怪怪的」）。
+     appearance:none 去原生箭头 + 内嵌 Lucide chevron（data URI，描边色跟随主题）+ pill 圆角。
+     ⚠ 只美化 select 本体；弹出的 option 列表是浏览器原生渲染、无法换皮。
+     0918 v6：「范围」已升级为自制弹层（HTML 见 sec-feed；弹层复用 .ent-dropdown 视觉）——
+     .pill-select 现在只当「范围」触发钮的胶囊皮用。 */
+  .pill-dd{position:relative;display:inline-block}
+  .pill-select{-webkit-appearance:none;appearance:none;border-radius:var(--r-pill);padding:5px 28px 5px 13px;font-size:12px;cursor:pointer;
+    background-color:var(--card);border:1px solid var(--border2);color:var(--text);
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235f6b85' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 10px center;background-size:11px}
+  .pill-select:hover{border-color:var(--pri)}
+  /* 触发钮复用 .pill-select 外观；下面几条是压 button 全局样式的必要覆盖（hover 灰底 / 上跳 / 字距），
+     选择器必须带 button 前缀才压得过 button:hover:not(:disabled) 的特异性。
+     文字居中 + min-width：选「今天/近 7 天」按钮宽度都不跳（0918 用户定「把今天居中就好」） */
+  button.pill-dd-btn{justify-content:center;font-weight:500;min-width:86px;letter-spacing:0}
+  button.pill-dd-btn:hover:not(:disabled){background-color:var(--card);border-color:var(--pri);transform:none}
+  button.pill-dd-btn.open{border-color:var(--pri);box-shadow:var(--ring)}
+  /* 弹层选项居中（覆盖 .ent-item 的两端对齐——那是给「企业名+当前badge」用的，这里没有 badge） */
+  #feedRangeList .ent-item{justify-content:center}
+  [data-theme="dark"] .pill-select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2393a0c0' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
+
+  /* ===== 按钮体系（0914 统一：只有主操作用实心，其余同色系浅底 tonal；几何/字号/圆角全一致。
+     禁止再引入渐变/彩色投影。改按钮只看这一段）=====
+     ⚠ 0918 历史（别重蹈）：用户当天先要求「按钮改成拟物风格」，做完后当日反馈「拟物确实不好看」→
+     已逐字节回退到本文档的扁平版（回退过程见当日日志与 `临时文件/revert_skeuo.js`）。
+     **拟物那套（面色渐变 + 上沿高光/下沿暗边 + 彩色投影 + 文字投影）不要再加回来**。
+     ⚠ 图标与样式是两件事：图标已改用开源图标库 Lucide（见下方 `const I`），**扁平样式照常用它**。 */
+  button{
+    background:var(--tonal-gray);border:1px solid transparent;border-radius:var(--r1);color:var(--tonal-gray-fg);
+    padding:7px 13px;font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit;
+    letter-spacing:.2px;transition:background var(--dur-1),border-color var(--dur-1),color var(--dur-1),transform var(--dur-1);
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    /* 0918 v5：tonal 按钮加「同色系描边」（color-mix 从文字色取 14%）——不再是一坨平色、轮廓成形，
+       仍是扁平（无渐变/无投影）；不支持 color-mix 的旧内核自动回退为透明描边（=原样），无损。 */
+    border-color:color-mix(in srgb, currentColor 14%, transparent);
+  }
+  button svg{width:14px;height:14px;flex-shrink:0}
+  button:hover:not(:disabled){background:var(--tonal-gray-h);transform:translateY(-1px);border-color:color-mix(in srgb, currentColor 26%, transparent)}
+  button:active:not(:disabled){transform:translateY(0)}
+  button:focus-visible{outline:none;box-shadow:var(--ring)}
+  button.primary{background:#4f46e5;color:#fff;border-color:rgba(255,255,255,.22)}
+  button.primary:hover:not(:disabled){background:#4338ca;border-color:rgba(255,255,255,.34)}
+  button.secondary{background:var(--tonal-pri);color:var(--tonal-pri-fg)}
+  button.secondary:hover:not(:disabled){background:var(--tonal-pri-h)}
+  button.accent{background:var(--tonal-vio);color:var(--tonal-vio-fg)}
+  button.accent:hover:not(:disabled){background:var(--tonal-vio-h)}
+  /* 0918 用户反馈「新增企业/刷新授权/导出整体包三个按钮不够区分」→ 四类动作各自成色：
+     新增企业=绿、刷新授权=indigo(secondary)、导出整体包=紫(accent)、删除企业=红(danger)。 */
+  button.ok{background:var(--tonal-ok);color:var(--tonal-ok-fg)}
+  button.ok:hover:not(:disabled){background:var(--tonal-ok-h)}
+  /* 0918 用户反馈「检测按钮别用灰色，太单调」→ 天蓝 tonal（与「授权/重新授权」的 indigo 分开） */
+  button.sky{background:var(--tonal-sky);color:var(--tonal-sky-fg)}
+  button.sky:hover:not(:disabled){background:var(--tonal-sky-h)}
+  button.danger,button.danger-outline{background:var(--tonal-red);color:var(--tonal-red-fg)}
+  button.danger:hover:not(:disabled),button.danger-outline:hover:not(:disabled){background:var(--tonal-red-h)}
+  button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  .theme-btn{width:36px;height:36px;padding:0;border-radius:var(--r1)}
+  .theme-btn svg{width:16px;height:16px}
+
+  /* ===== 企业搜索选择器 ===== */
+  .ent-search{position:relative;width:180px;flex-shrink:0}
+  .ent-search input{width:100%;padding:8px 12px}
+  .ent-dropdown{position:absolute;top:100%;left:0;margin-top:6px;background:var(--card);border:1px solid var(--border);
+    width:max-content;min-width:100%;max-width:320px;
+    border-radius:var(--r2);max-height:260px;overflow-y:auto;box-shadow:var(--shadow-lg);z-index:var(--z-dropdown);display:none;
+    animation:dropIn var(--dur-1) var(--ease-out)}
+  @keyframes dropIn{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+  .ent-dropdown.show{display:block}
+  .ent-item{padding:9px 13px;cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:8px;white-space:nowrap;transition:background var(--dur-1)}
+  .ent-item:hover{background:var(--pri-bg)}
+  .ent-item.active{color:var(--pri-deep);font-weight:600}
+  .ent-item .badge{background:#4f46e5;color:#fff;font-size:11px;padding:1px 8px;border-radius:var(--r-pill)}
+  .ent-empty{padding:14px;text-align:center;color:var(--muted);font-size:12.5px}
+
+  /* ===== 分区导航（吸顶第二行，滚动高亮）=====
+     0918 v5：一排散 pill 改成 segmented 胶囊轨道（灰底轨道 + 白/亮底激活块带微影）——
+     与「范围」胶囊下拉、状态胶囊、过滤 chip 同一套胶囊语言，全站风格统一。 */
+  .subnav{max-width:1240px;margin:0 auto;padding:0 22px 10px;display:flex;align-items:center}
+  .subnav-track{display:inline-flex;align-items:center;gap:2px;background:var(--track-bg);
+    border:1px solid var(--border);border-radius:var(--r-pill);padding:3px}
+  .nav-pill{font-size:12.5px;font-weight:600;color:var(--muted);background:transparent;border:1px solid transparent;
+    border-radius:var(--r-pill);padding:5px 16px;cursor:pointer;text-decoration:none;transition:color var(--dur-1),background var(--dur-1),box-shadow var(--dur-1)}
+  .nav-pill:hover{color:var(--pri-deep)}
+  .nav-pill.on{color:var(--pri-deep);background:var(--track-on-bg);border-color:var(--border);box-shadow:var(--shadow-sm)}
+
+  .wrap{max-width:1240px;margin:0 auto;padding:20px 22px 48px}
+
+  /* ===== 横幅提示 ===== */
+  .banner{border:1px solid var(--ok-bd);background:var(--ok-bg);color:var(--ok);border-radius:var(--r2);
+    padding:11px 15px;margin-bottom:16px;font-size:13px;display:none}
+  .banner.show{display:flex;align-items:center;gap:8px}
+  .banner.warn{border-color:var(--bad-bd);background:var(--bad-bg);color:var(--bad)}
+
+  /* ===== 分区 ===== */
+  .section{background:var(--card);border:1px solid var(--border);border-radius:var(--r3);padding:var(--s5);margin-bottom:18px;
+    box-shadow:var(--shadow-sm);scroll-margin-top:128px}
+  .sec-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .sec-head h2{font-size:16px;font-weight:700;display:flex;align-items:center;gap:9px;letter-spacing:-.1px}
+  .sec-head h2::before{content:"";width:4px;height:16px;border-radius:2px;background:linear-gradient(180deg,#4f46e5,#7c3aed)}
+  .sec-head .hint{font-size:12px;font-weight:400;color:var(--muted);margin-top:3px;width:100%}
+  .sec-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .sec-tools input[type="search"]{padding:6px 11px;font-size:12.5px;width:150px}
+  .switch{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);cursor:pointer;user-select:none}
+  .switch input{display:none}
+  .switch .tk{width:32px;height:18px;border-radius:var(--r-pill);background:var(--tonal-gray);position:relative;transition:background var(--dur-1);flex-shrink:0}
+  .switch .tk::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left var(--dur-1);box-shadow:0 1px 3px rgba(0,0,0,.25)}
+  .switch input:checked + .tk{background:#4f46e5}
+  .switch input:checked + .tk::after{left:16px}
+
+  /* ===== 统计徽章（可点击=卡片过滤器，激活态有描边）===== */
+  .stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--s3);margin-bottom:14px}
+  .stat{background:var(--soft);border:1.5px solid var(--border);border-radius:var(--r2);padding:var(--s3) var(--s4);
+    display:flex;align-items:center;gap:10px;box-shadow:var(--shadow-sm);min-width:0;transition:border-color var(--dur-1),transform var(--dur-1),box-shadow var(--dur-1),background var(--dur-1)}
+  .stat.clickable{cursor:pointer}
+  .stat.clickable:hover{border-color:var(--border2);transform:translateY(-1px);box-shadow:var(--shadow-md)}
+  /* 1112：删掉重复的 .stat.on（旧的第一条 background 会盖掉 .stat.green/.red 的类型底色）；
+     激活态只留「激活态（＝正在按这一类过滤）」那一处，见下方 v2 定义。 */
+  .stat .s-ico{width:32px;height:32px;border-radius:var(--r1);display:flex;align-items:center;justify-content:center;flex-shrink:0;background:var(--stat-ico-bg);
+    border:1px solid transparent;box-shadow:var(--shadow-sm)}   /* 0918 v5：芯片加同色描边+微影，白纸上不再是一张「纸片」 */
+  .stat .s-ico svg{width:15px;height:15px}
+  .stat .s-num{font-size:26px;font-weight:750;line-height:1.1;font-variant-numeric:tabular-nums}
+  .stat .s-lbl{font-size:12px;color:var(--muted)}
+  /* 0918 用户反馈「接入平台/已授权/未授权/登录态异常 四张卡太单调、不够区分」→
+     每类填充同色系浅底 + 同色描边 + 数字与图标着同色；图标芯片改白底（暗主题=近白透明），
+     色只落在「底/边框/数字/图标」四处，不糊成一团。 */
+  .stat.blue{background:var(--pri-bg);border-color:var(--pri-bd)}
+  .stat.green{background:var(--ok-bg);border-color:var(--ok-bd)}
+  .stat.amber{background:var(--warn-bg);border-color:var(--warn-bd)}
+  .stat.red{background:var(--bad-bg);border-color:var(--bad-bd)}
+  .stat.violet{background:var(--vio-bg);border-color:var(--vio-bd)}
+  .stat.blue .s-ico{color:var(--pri-deep);border-color:var(--pri-bd)}
+  .stat.green .s-ico{color:var(--ok);border-color:var(--ok-bd)}
+  .stat.amber .s-ico{color:var(--warn);border-color:var(--warn-bd)}
+  .stat.red .s-ico{color:var(--bad);border-color:var(--bad-bd)}
+  .stat.violet .s-ico{color:var(--vio);border-color:var(--vio-bd)}
+  .stat.blue .s-num{color:var(--pri-deep)}
+  .stat.green .s-num{color:var(--ok)}
+  .stat.amber .s-num{color:var(--warn)}
+  .stat.red .s-num{color:var(--bad)}
+  .stat.violet .s-num{color:var(--vio)}
+  /* 1028：客户机承接的卡（公司机只读） */
+  .card.client{border-color:var(--pri-bd);background:linear-gradient(180deg,var(--pri-bg),var(--card) 55%)}
+  .card.client .card-meta{color:var(--muted)}
+  /* 激活态（＝正在按这一类过滤）：描边转主色 + 光环，不再盖掉类型底色 */
+  .stat.on{border-color:var(--pri);box-shadow:var(--ring),var(--shadow-md);transform:translateY(-1px)}
+
+  /* 能力清单（0916 定：数量与名单按 PLATFORMS + PUBLISH_READY 现算，接新平台自动跟进） */
+  /* 能力清单（1112 优化：长名字列表改悬停 tooltip，版面只留紧凑数字胶囊） */
+  .cap-line{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:14px}
+  .cap{flex-shrink:0;font-size:11.5px;font-weight:700;border-radius:var(--r-pill);padding:3px 11px;line-height:1.5;
+    border:1px solid transparent;white-space:nowrap;cursor:help}
+  .cap b{font-variant-numeric:tabular-nums}
+  .cap.pub{color:var(--ok);background:var(--ok-bg);border-color:var(--ok-bd)}
+  .cap.draft{color:var(--vio);background:var(--vio-bg);border-color:var(--vio-bd)}
+  .cap-sep{width:1px;height:14px;background:var(--border);margin:0 4px}
+  /* 展开态：点一下展开完整平台名列表 */
+  .cap.expanded{cursor:pointer}
+  .cap.expanded + .cap-detail{display:block;width:100%;margin-top:6px}
+  .cap-detail{display:none;font-size:11.5px;color:var(--muted);line-height:1.7;padding:8px 12px;
+    background:var(--soft);border:1px solid var(--border);border-radius:var(--r2)}
+  .cap-detail b{color:var(--text)}
+
+  /* ===== 平台卡片（骨架每张一致：头部 → 状态行 → 寿命条 → 检测行 → 双按钮。
+     0918 v2 状态色纪律：彩色 tint 只给「需要注意」的状态——已授权=中性底+绿色描边；
+     授权中/检测中=浅蓝 tint；失效/失败=浅红 tint。不再整卡渐变染色 + halo）
+     ⚠ 0918 用户追加（推翻上面 v2 的「不 halo」那一半）：「已授权卡片可以环绕绿色」——
+     状态色改成**整卡环绕**：同色描边 + 外圈柔光环（`outline` 画的，不占布局、不被 hover 覆盖），
+     三态各一色（已授权绿／失效红／授权中靛蓝）。**「不做整卡渐变染色」那半仍然有效**——底色照旧只有
+     pending/warn 有浅 tint，已授权卡保持中性底，靠描边+光环表达状态。 ===== */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:var(--s3)}
+  .card{background:var(--card);border:1.5px solid var(--border2);border-radius:var(--r3);padding:var(--s4);position:relative;
+    transition:transform var(--dur-2) var(--ease-std),box-shadow var(--dur-2),border-color var(--dur-2);
+    box-shadow:var(--shadow-sm);overflow:hidden}
+  .card:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg)}
+  .card.authorized{border-color:var(--ok);outline:3px solid var(--ok-halo);outline-offset:1px}
+  .card.pending{border-color:var(--pri);background:var(--pri-bg);outline:3px solid var(--pri-halo);outline-offset:1px}
+  .card.warn{border-color:var(--bad);background:var(--bad-bg);outline:3px solid var(--bad-halo);outline-offset:1px}
+  .card-head{display:flex;align-items:center;gap:11px;margin-bottom:10px}
+  .icon{width:40px;height:40px;border-radius:var(--r2);object-fit:contain;border:1px solid var(--border);
+    padding:4px;flex-shrink:0;box-shadow:0 2px 5px rgba(15,23,42,.10),inset 0 1px 0 rgba(255,255,255,.7);
+    background:linear-gradient(180deg,#ffffff 0%,#f3f6fc 100%)}   /* 0918 v5：纯白→微渐变底+顶高光，图标托更有质感 */
+  [data-theme="dark"] .icon{background:linear-gradient(180deg,#f5f8fd 0%,#dde4f2 100%);box-shadow:0 2px 5px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.55)}
+  .card-id{flex:1;min-width:0;display:flex;align-items:baseline;gap:7px;overflow:hidden}
+  .card-title{font-size:14px;font-weight:650;letter-spacing:-.1px;color:var(--text);line-height:1.3;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card-tags{display:flex;align-items:center;gap:5px;flex-shrink:0}
+  .tag{font-size:10.5px;font-weight:600;border-radius:var(--r-pill);padding:1px 8px;line-height:1.55;
+    border:1px solid transparent;white-space:nowrap}
+  .tag.authonly{color:var(--vio);background:var(--vio-bg);border-color:var(--vio-bd)}
+  /* 撤销钮：默认淡红底红字（破坏性操作一眼可辨）。⚠ 0918 两番反复：v2 曾「默认中性灰降噪、hover 才变红」，
+     用户当日反馈「取消授权按钮灰色不太合适」→ v5 改回默认红色系；hover 加深一档。二次确认仍在 JS 里。 */
+  .icon-btn{width:28px;height:28px;border-radius:var(--r1);display:flex;align-items:center;justify-content:center;flex-shrink:0;
+    background:var(--tonal-red);color:var(--tonal-red-fg);border:1px solid color-mix(in srgb,currentColor 20%,transparent);cursor:pointer;padding:0;
+    transition:background var(--dur-1),border-color var(--dur-1),transform var(--dur-1)}
+  .icon-btn:hover{background:var(--tonal-red-h);border-color:color-mix(in srgb,currentColor 32%,transparent);transform:translateY(-1px)}
+  .icon-btn svg{width:14px;height:14px}
+  .status-pill{font-size:11.5px;font-weight:700;border-radius:var(--r-pill);padding:4px 11px;letter-spacing:.3px;
+    flex-shrink:0;white-space:nowrap;line-height:1.35}
+  .status-pill.green{color:var(--ok);background:var(--ok-bg)}
+  .status-pill.gray{color:var(--muted);background:var(--tonal-gray)}
+  .status-pill.red{color:var(--bad);background:var(--bad-bg)}
+  .status-pill.blue{color:var(--pri-deep);background:var(--pri-bg)}
+  .status-pill.yellow{color:var(--warn);background:var(--warn-bg)}
+  .status-pill.pulse{animation:pulse 1.6s ease-in-out infinite}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.35)}}
+  .card-status{font-size:12.5px;color:var(--muted);margin-bottom:7px;min-height:17px;line-height:17px;
+    display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .card-meta{font-size:11.5px;color:var(--muted2);margin-bottom:9px;min-height:17px;line-height:17px;font-variant-numeric:tabular-nums}
+  .expiry{color:var(--ok)}.expiry.warn{color:var(--warn)}.countdown{color:var(--pri-deep)}
+  /* 0918 用户反馈「预计到期、剩几天都用绿色表示」→ 与 daysChip/寿命条同一套分档：
+     充足=绿、临近=琥珀、告急/已到期=红（三处同源同色，一眼一致）。 */
+  .expiry.soon{color:var(--warn)}.expiry.over{color:var(--bad)}
+  /* 剩余天数胶囊（0918 新增：到期一眼可读） */
+  .days{font-size:10.5px;font-weight:700;border-radius:var(--r-pill);padding:1px 8px;line-height:1.6;white-space:nowrap}
+  .days.ok{color:var(--ok);background:var(--ok-bg)}
+  .days.soon{color:var(--warn);background:var(--warn-bg)}
+  .days.over{color:var(--bad);background:var(--bad-bg)}
+  /* 登录态寿命进度条（1109 起卡片不再显示具体天数，默认隐藏；
+     只有读到明确的 Cookie 到期日时才显示——由 JS 动态加 .show 类控制） */
+  .life{display:none;height:3px;border-radius:var(--r-pill);background:var(--tonal-gray);margin:0 0 9px;overflow:hidden}
+  .life.show{display:block}
+  .life i{display:block;height:3px;border-radius:var(--r-pill)}
+  .life i.ok{background:var(--ok)} .life i.soon{background:var(--warn)} .life i.over{background:var(--bad)}
+  .card-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:2px}
+  .card-actions button{font-size:12px;padding:6px 8px;border-radius:var(--r1);width:100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+  .card-actions button:disabled{background:var(--ok-dis-bg);color:var(--ok-dis-fg);opacity:1;cursor:not-allowed;box-shadow:none}
+  .card-actions button.full{grid-column:1/-1}
+  .card-actions button.primary{background:var(--tonal-pri);color:var(--tonal-pri-fg)}
+  .card-actions button.primary:hover:not(:disabled){background:var(--tonal-pri-h)}
+  .card-actions button.secondary{background:var(--tonal-gray);color:var(--tonal-gray-fg)}
+  .card-actions button.secondary:hover:not(:disabled){background:var(--tonal-gray-h)}
+  /* 检测按钮（0918：原来=灰 tonal，用户反馈太单调）→ 天蓝，与「授权/重新授权」的 indigo 明显分开 */
+  .card-actions button.sky{background:var(--tonal-sky);color:var(--tonal-sky-fg)}
+  .card-status.ok{color:var(--ok);font-weight:600}
+  .card-status.bad{color:var(--bad);font-weight:600}
+  .card-status.pending{color:var(--pri-deep);font-weight:600}
+  .grid-empty{grid-column:1/-1;text-align:center;color:var(--muted2);font-size:12.5px;padding:26px;border:1.5px dashed var(--border2);border-radius:var(--r2)}
+  /* 过滤显式化 chip（0918 v2：统计卡过滤激活时常驻显示，点它=清除过滤回 all） */
+  .filter-chip{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:600;color:var(--tonal-pri-fg);
+    background:var(--tonal-pri);border:none;border-radius:var(--r-pill);padding:4px 13px;margin-bottom:var(--s3);cursor:pointer;font-family:inherit}
+  .filter-chip:hover{background:var(--tonal-pri-h)}
+  .filter-chip[hidden]{display:none}
+
+  textarea{width:100%;resize:vertical;background:var(--soft)}
+  .row{display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap}
+
+  /* ===== 人工补发（0917 定形态：上传文档 → 选平台 → 提交；执行=唯一引擎 index.js，本页不写发布逻辑）===== */
+  /* 0918 v3：整区改纵向流——①文档行三栏 → ②平台整宽 → ③底部提交条；消除旧左右列的右下留白；v2 的虚线连接（linked）已废 */
+  .manual{display:flex;flex-direction:column;gap:14px}
+  /* 0918 v4（用户反馈"两个大框中间压着标题摘要输入框"）：第一步改两层——
+     ①文档行=拖放框+标题/摘要 两列；②配图整行自成一层（标题行/卡片墙/入库模式） */
+  .m-row1{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:stretch}
+  .m-step{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--text);margin-bottom:-4px}
+  .m-step i{width:21px;height:21px;border-radius:50%;background:var(--pri-bg);color:var(--pri-deep);font-style:normal;
+    font-size:11.5px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .m-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:108px;
+    border:1.5px dashed var(--border2);border-radius:var(--r2);background:var(--soft);cursor:pointer;text-align:center;
+    font-size:12px;color:var(--muted);transition:border-color var(--dur-1),background var(--dur-1),color var(--dur-1);padding:12px}
+  .m-drop:hover,.m-drop.over{border-color:var(--pri);background:var(--pri-bg);color:var(--pri-deep)}
+  .m-drop b{font-size:13px;color:var(--text);font-weight:600}
+  .m-drop.picked{border-style:solid;border-color:var(--pri);background:var(--pri-bg)}
+  .m-fields{display:grid;gap:12px;align-content:center}
+  .m-fields label{display:grid;gap:4px;font-size:12px;color:var(--muted)}
+  .m-fields input{width:100%;font-size:12.5px;padding:7px 10px}
+  .m-label{font-size:12.5px;color:var(--muted);margin-bottom:8px}
+  /* 0918 用户反馈两条：①平台名旁边要有对应的小图标 ②「公…」「视频号图…」名字被截断到看不出是什么。
+     原来 grid `minmax(108px,1fr)` 宽度写死 + `.mp-n` 带 ellipsis ⇒ 长名字必截断。
+     改 flex-wrap + 内容自适应宽度（`flex:0 0 auto`）：名字**永不截断**，以后加更长的平台名也不用再调宽度。 */
+  .m-plats{display:flex;flex-wrap:wrap;gap:6px}
+  .m-plats label{display:flex;align-items:center;gap:6px;font-size:12px;padding:6px 10px;border:1px solid var(--border2);
+    border-radius:var(--r1);background:var(--card);cursor:pointer;flex:0 0 auto;white-space:nowrap;transition:border-color var(--dur-1),background var(--dur-1)}
+  .m-plats label:hover{border-color:var(--pri)}
+  .m-plats label.on{border-color:var(--pri);background:var(--tonal-pri);color:var(--tonal-pri-fg);font-weight:600}
+  .m-plats label.off{background:var(--soft);color:var(--muted2);cursor:not-allowed;border-color:var(--border)}
+  .m-plats input{margin:0;accent-color:var(--pri)}
+  /* 授权状态点（0918 v2：绿=当前企业已授权可发，灰=未授权；颜色随 label.off 自动联动，JS 零新增判定） */
+  .mp-dot{width:6px;height:6px;border-radius:50%;background:var(--ok);flex-shrink:0}
+  .m-plats label.off .mp-dot{background:var(--muted2)}
+  /* 平台图标（0918 新增：与授权卡片同一个图标源 PLATFORMS[].icon；白底 + 圆角让 favicon 在浅/深底上都清楚） */
+  .m-plats .mp-ico{width:15px;height:15px;border-radius:3px;flex-shrink:0;object-fit:contain;background:#fff}
+  .m-plats label.off .mp-ico{opacity:.55}
+  .m-plats .mp-n{white-space:nowrap}
+  .m-plats .mp-s{font-size:10.5px;color:var(--muted2);flex-shrink:0}
+  .m-mode{display:flex;align-items:center;gap:14px;font-size:12.5px;color:var(--text);flex-wrap:wrap}
+  .m-mode label{display:flex;align-items:center;gap:6px;cursor:pointer}
+  .m-mode input{accent-color:var(--pri);margin:0}
+  /* 底部提交条（0918 v3）：③ 提交 + 模式 + 状态 + 按钮 横贯整宽，取代右列底部的悬空步骤 */
+  .m-foot{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:var(--soft);
+    border:1px solid var(--border);border-radius:var(--r2);padding:12px 16px}
+  .m-foot .m-step{margin-bottom:0;flex-shrink:0}
+  .m-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-left:auto}
+  .m-note{font-size:11.5px;color:var(--muted2);line-height:1.6}
+  .m-note.warn{color:var(--warn)}
+  /* 0918 v4：配图整行（不再与文档框同层）。
+     0918 再反馈"按钮跟文案离太远"：说明→选择/清空按钮→提示 一行自然流式排列（flex-wrap 窄屏自动换行），
+     不再用 margin-left:auto 把按钮推到行尾——那会让空态下按钮和左下的提示文案分家 */
+  .m-img{display:block}
+  .m-imghead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-bottom:8px}
+  .m-imgpick{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:6px 12px;border-radius:var(--r1);
+    background:var(--tonal-pri);color:var(--tonal-pri-fg);cursor:pointer;white-space:nowrap}
+  /* ⚠ 必须给尺寸：`.m-imgpick` 是 label（不是 button，吃不到 `button svg` 那条），而 `const I` 里的 SVG
+     已被规范化去掉 width/height —— 不显式给宽高就会渲染成 0×0（图标静默消失，页面不报错）。
+     0918 踩过：回退拟物样式时把这段一起退掉，「选择图片」的图标就没了。 */
+  .m-imgpick svg{width:14px;height:14px;flex-shrink:0}
+  .m-imgpick:hover{background:var(--tonal-pri-h)}
+  .m-imgpick.picked{background:var(--tonal-gray);color:var(--tonal-gray-fg)}
+  .m-imgmode{display:grid;gap:8px;align-self:center;flex:1 1 260px;min-width:260px;max-width:400px;
+    background:var(--soft);border:1px solid var(--border);border-radius:var(--r1);padding:10px 14px}
+  /* ⚠ 必须显式写：`hidden` 只靠 UA 的 display:none 生效，会被上面 display:grid 覆盖（0918 实测）*/
+  .m-imgmode[hidden]{display:none}
+  .m-imgmode label{display:flex;align-items:flex-start;gap:7px;font-size:12px;color:var(--text);cursor:pointer;line-height:1.55}
+  .m-imgmode input{margin:2px 0 0;accent-color:var(--pri);flex-shrink:0}
+  .m-imgmode code{font-size:11px;background:var(--soft);border:1px solid var(--border2);border-radius:var(--r1);padding:0 4px}
+  /* 0918 用户反馈：选完图挤成一行文字、也没法删单张 —— 改缩略图卡片墙，每张右上角一个 ✕。
+     0918 再反馈"最多 4 张别 3 张挤一行"：固定 4 列网格（≤184px/张），4 张正好一行不孤行 */
+  .m-imgcount{margin-left:8px;font-weight:600;color:var(--muted2);white-space:nowrap}
+  .m-imgclear{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:6px 10px;border-radius:var(--r1);
+    background:var(--tonal-red);color:var(--tonal-red-fg);border:none;cursor:pointer;transition:background var(--dur-1) var(--ease-std)}
+  .m-imgclear[hidden]{display:none}
+  .m-imgclear:hover{background:var(--tonal-red-h)}
+  .m-imgclear svg{width:13px;height:13px;flex-shrink:0}
+  .m-imggrid{display:grid;grid-template-columns:repeat(4,minmax(0,184px));gap:12px;margin-top:2px}
+  .m-imggrid[hidden]{display:none}
+  /* 0918 用户反馈：入库模式两个单选挪到卡片墙右侧空位——卡片墙与单选组并排一行 */
+  .m-imgbody{display:flex;align-items:flex-start;gap:20px;flex-wrap:wrap}
+  .m-imgcard{position:relative;border:1px solid var(--border2);border-radius:var(--r1);background:var(--soft);overflow:hidden;
+    transition:border-color var(--dur-1) var(--ease-std)}
+  .m-imgcard:hover{border-color:var(--pri-bd)}
+  .m-imgcard img{width:100%;height:84px;object-fit:cover;display:block;background:var(--tonal-gray)}
+  .m-imgcard .m-imgmeta{padding:5px 7px 6px;font-size:10.5px;line-height:1.45;color:var(--muted2)}
+  .m-imgcard .m-imgmeta b{display:block;font-size:11px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .m-imgbadge{position:absolute;top:5px;left:5px;font-size:10px;font-weight:700;line-height:1;padding:3px 6px;border-radius:var(--r-pill);background:var(--pri);color:#fff}
+  .m-imgbadge.idx{background:rgba(23,32,58,.62)}
+  .m-imgrm{position:absolute;top:4px;right:4px;width:20px;height:20px;border:none;border-radius:50%;padding:0;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;background:rgba(23,32,58,.62);color:#fff;transition:background var(--dur-1) var(--ease-std)}
+  .m-imgrm:hover{background:var(--bad)}
+  .m-imgrm svg{width:11px;height:11px}
+  @media (max-width:900px){.m-row1{grid-template-columns:1fr}}
+
+  /* ===== 发布进度（0918 v2：整行去等宽——中文标题回比例字体；等宽/表列数字只留耗时与时间）===== */
+  /* 0918 用户反馈「批次列表只看到 2 个、还不全，给个滚轮条」→ 可视区 340→460px + 滚动条明确可见
+     （原来 8px 半透明拇指在暗色下几乎看不见，看着像"只有两三个批次"）。 */
+  .jobs{display:flex;flex-direction:column;gap:var(--s2);max-height:460px;overflow-y:auto;overscroll-behavior:contain;
+    scrollbar-width:thin;scrollbar-color:#94a3b8 transparent;padding-right:2px}
+  /* ⚠ 必须显式写：.jobs 是 flex 列容器，子项默认 flex-shrink:1 —— 批次卡片会被**压扁**，
+     而卡片自身 overflow:hidden 又把展开的篇目裁掉，于是"看不到全部批次、滚动条也永远不出现"
+     （0918 用户报「只显示 2 个还不全」的真因；加高 max-height 治不了它）。 */
+  .jobs>*{flex:0 0 auto}
+  .jobs::-webkit-scrollbar{width:10px}
+  .jobs::-webkit-scrollbar-track{background:var(--soft);border-radius:6px}
+  .jobs::-webkit-scrollbar-thumb{background:#94a3b8;border-radius:6px;border:2px solid var(--card);background-clip:padding-box}
+  .jobs::-webkit-scrollbar-thumb:hover{background:#64748b;background-clip:padding-box}
+  [data-theme="dark"] .jobs{scrollbar-color:#4a5b85 transparent}
+  [data-theme="dark"] .jobs::-webkit-scrollbar-thumb{background:#4a5b85;border:2px solid var(--card);background-clip:padding-box}
+  [data-theme="dark"] .jobs::-webkit-scrollbar-thumb:hover{background:#5d7099;background-clip:padding-box}
+  .job{display:flex;align-items:center;gap:9px;padding:8px var(--s3);border:1px solid var(--border);border-radius:var(--r2);
+    font-size:12.5px;background:var(--soft);transition:border-color var(--dur-1)}
+  .job:hover{border-color:var(--border2)}
+  .job.done{border-color:var(--ok-bd);background:var(--ok-bg)}
+  .job.failed{border-color:var(--bad-bd);background:var(--bad-bg)}
+  .job.running{border-color:var(--pri-bd);background:var(--pri-bg)}
+  .job.waiting{border-color:var(--warn-bd);background:var(--warn-bg)}
+  /* 状态图标位（0918 v2：20px 圆形，色随 .job 状态类联动） */
+  .j-ico{width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0}
+  .job.done .j-ico{background:var(--ok-bg);color:var(--ok)}
+  .job.failed .j-ico{background:var(--bad-bg);color:var(--bad)}
+  .job.running .j-ico{background:var(--pri-bg);color:var(--pri-deep)}
+  .job.blocked .j-ico,.job.waiting .j-ico{background:var(--warn-bg);color:var(--warn)}
+  .job.skipped .j-ico{background:var(--tonal-gray);color:var(--tonal-gray-fg)}
+  .job .j-status{font-weight:700;flex-shrink:0}
+  .job.done .j-status{color:var(--ok)}.job.failed .j-status{color:var(--bad)}.job.running .j-status{color:var(--pri-deep)}
+  .job.waiting .j-status{color:var(--warn)}
+  .job .j-queue{color:var(--warn);font-size:11px;flex-shrink:0}
+  .job .j-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .job .j-url{color:var(--pri-deep);font-size:11.5px;text-decoration:none;background:var(--pri-bg);padding:1px 8px;border-radius:var(--r1)}
+  .job .j-url:hover{text-decoration:none;filter:brightness(.95)}
+  .job .j-time{color:var(--muted2);font-size:11.5px;flex-shrink:0;font-variant-numeric:tabular-nums}
+  .job .j-err{color:var(--bad);font-size:11.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .job.skipped{border-color:var(--border);background:var(--soft);opacity:.72}
+  /* 0921 新增：失败后被同一 itemId 补发成功——progress.json 里已被覆盖，只在「事件流 ∪ 断点」的并集里看得见。
+     压成灰底 + 绿勾，与「未解决」的红/琥珀明确分开（它不需要再处理，只是要留痕）。 */
+  .job.recovered{border-color:var(--border);background:var(--soft);opacity:.78}
+  .job.recovered .j-ico{background:var(--ok-bg);color:var(--ok)}
+  .job.recovered .j-status{color:var(--muted2)}
+  .job.recovered .j-err{color:var(--muted2)}
+  .job .j-done{color:var(--ok);font-size:11px;flex-shrink:0}
+  .job.blocked{border-color:var(--warn-bd);background:var(--warn-bg)}
+  .job.blocked .j-status{color:var(--warn)}
+  .job .j-ms{color:var(--muted2);font-size:11.5px;flex-shrink:0;font-variant-numeric:tabular-nums}
+  .job .j-copy{color:var(--muted);font-size:11px;background:var(--soft);border:1px solid var(--border2);
+    padding:1px 7px;border-radius:var(--r1);cursor:pointer;flex-shrink:0}
+  .job .j-copy:hover{background:var(--tonal-pri);border-color:var(--pri)}
+  /* 1119：发布进度每行「看后台」——点开该企业×平台的结果核查页（内容管理/草稿箱），
+     服务端 /api/window 走 open-platform.js，实例在跑则复用置前。与「打开」的区别：
+     它给的是**平台后台的当前状态**（审核中/未通过/已发布），不是发布回执里的链接。 */
+  .job .j-win{color:var(--muted);font-size:11px;background:var(--card);border:1px solid var(--border2);
+    padding:1px 7px;border-radius:var(--r1);cursor:pointer;flex-shrink:0}
+  .job .j-win:hover{background:var(--tonal-pri);border-color:var(--pri);color:var(--pri-deep)}
+  /* 1119：行内「后台状态」——胶囊只读查询结果（已发布/审核中/未通过/草稿），旁边是重查按钮 */
+  .job .j-pst{font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;border:1px solid var(--border2);flex-shrink:0;cursor:default;white-space:nowrap}
+  .job .j-pst.ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd)}
+  .job .j-pst.warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
+  .job .j-pst.bad{background:var(--bad-bg);color:var(--bad);border-color:var(--bad-bd)}
+  .job .j-pst.gray{background:var(--soft);color:var(--muted)}
+  .job .j-qst{color:var(--muted);font-size:11px;background:var(--card);border:1px solid var(--border2);
+    border-radius:var(--r1);padding:1px 7px;cursor:pointer;flex-shrink:0;white-space:nowrap}
+  .job .j-qst:hover{background:var(--tonal-pri);border-color:var(--pri);color:var(--pri-deep)}
+  .job .j-qst:disabled{opacity:.6;cursor:progress}
+  .empty{color:var(--muted2);font-size:12.5px;text-align:center;padding:18px}
+  .feed-live{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+  .feed-live:empty{display:none}
+  .live{display:flex;align-items:center;gap:9px;padding:9px 13px;border-radius:var(--r2);font-size:12.5px;
+    border:1px solid var(--border);border-left:3px solid var(--border2);background:var(--soft)}
+  .live.busy{border-color:var(--pri-bd);border-left:3px solid var(--pri);background:var(--pri-bg)}
+  .live.stuck{border-color:var(--warn-bd);border-left:3px solid var(--warn);background:var(--warn-bg)}
+  /* 0918 新增：窗口保活（open-platform「给用户看页面」写的心跳）——**不是发布**，用紫色与 indigo 的
+     「正在发布」明确分开（本行存在的原因：用户报「明细已结束、上面还显示正在发布 11 分钟」）。 */
+  .live.watch{border-color:var(--vio-bd);border-left:3px solid var(--vio);background:var(--vio-bg)}
+  .live.watch .l-dot{background:var(--vio)}
+  .live .l-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;background:var(--pri)}
+  .live.stuck .l-dot{background:var(--warn)}
+  .live .l-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .live .l-time{flex-shrink:0;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .feed-run{border:1px solid var(--border);border-radius:var(--r2);background:var(--card);overflow:hidden}
+  .feed-run .feed-head{display:flex;align-items:center;gap:10px;padding:11px 13px;cursor:pointer;font-size:12.5px}
+  .feed-run .feed-head:hover{background:var(--soft)}
+  .feed-run .r-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+  .feed-run .r-dot.ok{background:var(--ok)} .feed-run .r-dot.bad{background:var(--bad)} .feed-run .r-dot.run{background:var(--pri)}
+  .feed-run .r-name{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:38%}
+  .feed-run .r-prog{font-size:13px;font-weight:750;font-variant-numeric:tabular-nums;flex-shrink:0}
+  .feed-run .r-meta{flex:1;min-width:0;color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .feed-run .r-bar{height:4px;background:var(--tonal-gray)}
+  .feed-run .r-bar i{display:block;height:4px;background:var(--ok);transition:width var(--dur-3)}
+  .feed-run .feed-items{display:flex;flex-direction:column;gap:6px;padding:9px 10px 10px}
+  .feed-run .feed-items[hidden]{display:none}
+  .feed-fails{margin-top:12px}
+  /* ===== 交付底账（1023 第二轮：一入口看当天 计划/执行/核验/交付）===== */
+  .dl-rows{display:flex;flex-direction:column;gap:10px}
+  .dl-row{border:1.5px solid var(--border);border-radius:var(--r2);background:var(--soft);padding:11px 13px}
+  .dl-row.complete{border-color:var(--ok-bd)}
+  .dl-row.partial{border-color:var(--warn-bd);background:var(--warn-bg)}
+  .dl-row.blocked{border-color:var(--bad-bd);background:var(--bad-bg)}
+  .dl-row.not-started{opacity:.72}
+  .dl-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .dl-dot{width:9px;height:9px;border-radius:50%;background:var(--muted2);flex-shrink:0}
+  .dl-row.complete .dl-dot{background:var(--ok)} .dl-row.partial .dl-dot{background:var(--warn)} .dl-row.blocked .dl-dot{background:var(--bad)}
+  .dl-name{font-size:15px;font-weight:750}
+  .dl-run{font-size:11.5px;color:var(--muted);border:1px solid var(--border);border-radius:999px;padding:1px 8px;background:var(--card)}
+  .dl-state{font-size:12px;font-weight:700}
+  .dl-row.complete .dl-state{color:var(--ok)} .dl-row.partial .dl-state{color:var(--warn)} .dl-row.blocked .dl-state{color:var(--bad)}
+  .dl-cells{display:flex;gap:18px;flex-wrap:wrap;margin-top:9px}
+  .dl-cells>span{display:flex;flex-direction:column;gap:1px;min-width:76px}
+  .dl-cells i{font-style:normal;font-size:11px;color:var(--muted2)}
+  .dl-cells b{font-size:15px;font-weight:750;font-variant-numeric:tabular-nums}
+  .dl-cells b.short{color:var(--bad)}
+  .dl-meta{margin-top:7px;font-size:11.5px;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap}
+  .dl-anoms{margin-top:8px;display:flex;flex-direction:column;gap:3px;border-top:1px dashed var(--border);padding-top:7px}
+  .dl-anom{font-size:12px;display:flex;gap:6px;align-items:flex-start;line-height:1.45}
+  .dl-anom .a-tag{flex-shrink:0;font-weight:800}
+  .dl-anom.block .a-tag,.dl-anom.block .a-code{color:var(--bad)}
+  .dl-anom.partial .a-tag,.dl-anom.partial .a-code{color:var(--warn)}
+  .dl-anom.warn .a-tag,.dl-anom.warn .a-code{color:var(--muted)}
+  .dl-anom.info .a-tag,.dl-anom.info .a-code{color:var(--muted2)}
+  .dl-anom .a-code{font-weight:700}
+  .dl-anom.skipped .a-tag,.dl-anom.skipped .a-code{color:var(--muted)}
+  .dl-row.skipped{opacity:.72}
+  .dl-row.skipped .dl-dot{background:var(--muted2)}
+  .dl-cells b.unknown{color:var(--warn)}
+  .dl-items{margin-top:8px;border-top:1px dashed var(--border);padding-top:7px}
+  .dl-items summary{cursor:pointer;font-size:11.5px;color:var(--muted);font-weight:600}
+  .dl-item{font-size:11.5px;color:var(--muted);margin-top:3px;word-break:break-all;line-height:1.45}
+  .dl-item b{color:var(--text);font-weight:600}
+  .dl-date{font:inherit;font-size:12.5px;padding:5px 9px;border:1px solid var(--border);border-radius:var(--r1);background:var(--card);color:var(--text)}
+  /* ===== 1112 交付追踪：口径卡 + 远程实例状态条 ===== */
+  .sec-tag{display:inline-block;font-size:11px;font-weight:600;color:var(--pri-deep);background:var(--pri-bg);
+    border:1px solid var(--pri-bd);border-radius:var(--r-pill);padding:1px 9px;margin-left:8px;vertical-align:middle;letter-spacing:0}
+  .dl-kicker{display:flex;flex-wrap:wrap;gap:6px;width:100%;margin-top:2px}
+  .dl-kicker-i{font-size:11.5px;color:var(--muted);background:var(--soft);border:1px solid var(--border);
+    border-radius:var(--r1);padding:3px 9px;line-height:1.5}
+  .dl-kicker-i b{color:var(--text);margin-right:5px;font-weight:700}
+  .dl-note{width:100%;font-size:11.5px;color:var(--muted);line-height:1.6}
+  .dl-remote{display:flex;align-items:center;gap:9px;flex-wrap:wrap;background:var(--pri-bg);
+    border:1px solid var(--pri-bd);border-radius:var(--r2);padding:9px 13px;margin-bottom:12px}
+  .dl-remote.legacy{background:var(--soft);border-color:var(--border)}
+  .ri-title{font-size:12.5px;font-weight:700;color:var(--pri-deep);display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+  .ri-dot{width:8px;height:8px;border-radius:50%;background:var(--warn);flex-shrink:0}
+  .ri-dot.ok{background:var(--ok)} .ri-dot.error{background:var(--bad)}
+  .ri-relay{font-size:11px;color:var(--muted);font-family:ui-monospace,Consolas,monospace;word-break:break-all}
+  .ri-chips{display:flex;gap:6px;flex-wrap:wrap;flex:1;min-width:180px}
+  .ri-chip{font-size:11.5px;border:1px solid var(--border2);border-radius:var(--r-pill);padding:2px 9px;
+    background:var(--card);color:var(--text);white-space:nowrap}
+  .ri-chip .ri-s{margin-left:5px;font-weight:700;color:var(--warn)}
+  .ri-chip .ri-s.ok{color:var(--ok)} .ri-chip .ri-s.error{color:var(--bad)}
+  .ri-note{width:100%;font-size:11px;color:var(--muted);line-height:1.5}
+  .dl-scope{margin:0 0 12px;font-size:11.5px;color:var(--muted)}
+  .dl-scope summary{cursor:pointer;font-weight:600;color:var(--muted);list-style:none}
+  .dl-scope summary::-webkit-details-marker{display:none}
+  .dl-scope summary::before{content:'▸';display:inline-block;margin-right:6px;transition:transform var(--dur-1)}
+  .dl-scope[open] summary::before{transform:rotate(90deg)}
+  .dl-scope ul{margin:6px 0 0 18px;line-height:1.85}
+  .dl-row.remote{border-color:var(--pri-bd);background:var(--pri-bg)}
+  .dl-row.remote .dl-dot{background:var(--pri)}
+  .dl-row.remote .dl-state{color:var(--pri-deep)}
+  .dl-ctl{font-size:11px;font-weight:700;color:var(--pri-deep);border:1px solid var(--pri-bd);
+    background:var(--card);border-radius:999px;padding:1px 8px}
+  /* 0918 用户反馈「这个按钮看着有点歪」——原生 <summary> 的 ▶ 是**基线对齐**的 UA 标记，紧挨着一个
+     18px 徽标 + 12.5px 文字时明显偏上/歪。改为 flex 居中的自绘三角（旋转 90° 表示展开），
+     并关掉原生标记（list-style:none + ::-webkit-details-marker）。 */
+  .feed-fails summary{display:flex;align-items:center;gap:7px;cursor:pointer;font-size:12.5px;color:var(--muted);
+    padding:6px 0;list-style:none}
+  .feed-fails summary::-webkit-details-marker{display:none}
+  .feed-fails summary::before{content:"";width:0;height:0;flex-shrink:0;border-left:5px solid currentColor;
+    border-top:4px solid transparent;border-bottom:4px solid transparent;transition:transform var(--dur-1) var(--ease-std)}
+  .feed-fails[open] summary::before{transform:rotate(90deg)}
+  .feed-fails .jobs{max-height:220px;margin-top:8px}
+  /* 失败区数量徽标（0918 v2；v5 去掉 vertical-align——summary 已是 flex，基线偏移不再需要） */
+  .fails-badge{min-width:18px;height:18px;border-radius:var(--r-pill);background:var(--bad);color:#fff;font-size:11px;font-weight:700;
+    display:inline-flex;align-items:center;justify-content:center;padding:0 5px}
+
+  /* ===== 页脚 ===== */
+  .foot{text-align:center;font-size:11.5px;color:var(--muted2);padding:6px 0 2px;line-height:1.8}
+  .foot b{color:var(--muted);font-weight:600}
+
+  /* ===== 弹窗 ===== */
+  .modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.5);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;z-index:var(--z-modal)}
+  .modal-bg.show{display:flex;animation:fadeIn var(--dur-2) ease}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  .modal-box{background:var(--card);border:1px solid var(--border);border-radius:var(--r3);padding:var(--s6);width:580px;max-width:94vw;
+    max-height:88vh;overflow:auto;box-shadow:0 24px 64px -12px rgba(16,24,40,.35);animation:popIn var(--dur-3) var(--ease-out)}
+  @keyframes popIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+  .modal-box h3{font-size:16px;line-height:1.45;margin-bottom:10px;font-weight:650}
+  .modal-body{font-size:13px;line-height:1.65;color:var(--muted);margin-bottom:14px}
+  .modal-body[hidden]{display:none}
+  .modal-body p{margin:0 0 9px}
+  .modal-body p:last-child{margin-bottom:0}
+  .modal-body b{color:var(--text);font-weight:600}
+  .modal-choice{display:grid;gap:8px;margin:10px 0}
+  .modal-choice .row{display:block;border:1px solid var(--border);border-radius:var(--r2);padding:9px 11px;background:var(--soft);margin-top:0}
+  .modal-choice .row b{display:block;font-size:13px;margin-bottom:2px}
+  .modal-choice .row span{display:block;font-size:12px;line-height:1.55;color:var(--muted)}
+  .modal-box label{font-size:12px;color:var(--muted);display:block;margin-top:12px;margin-bottom:5px;font-weight:500}
+  .modal-box input,.modal-box textarea{width:100%}
+  .modal-box textarea{min-height:130px;font-family:ui-monospace,monospace;font-size:12px}
+  .modal-actions{display:flex;flex-wrap:wrap;gap:9px;justify-content:flex-end;margin-top:17px;align-items:center}
+  /* 1028：全局 button{display:inline-flex} 会盖掉 UA 的 [hidden]{display:none}，导致三选一弹窗的
+     备用按钮在普通「新增企业」弹窗里留一个空白小胶囊。hidden 必须显式服从。 */
+  .modal-actions button[hidden]{display:none}
+
+  /* ===== Toast ===== */
+  .toast{position:fixed;top:20px;left:50%;transform:translateX(-50%) translateY(-6px);padding:11px 22px;border-radius:var(--r2);
+    font-size:13px;z-index:var(--z-toast);opacity:0;pointer-events:none;transition:opacity var(--dur-3),transform var(--dur-3);max-width:92vw;
+    box-shadow:0 12px 32px -8px rgba(16,24,40,.3);font-weight:500;color:#fff}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .toast.info{background:#3538cd}
+  .toast.success{background:#0b8a5f}
+  .toast.err{background:#d92d20}
+
+  ::-webkit-scrollbar{width:8px;height:8px}
+  ::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:6px;border:2px solid transparent;background-clip:content-box}
+  [data-theme="dark"] ::-webkit-scrollbar-thumb{background:#37456b;border:2px solid transparent;background-clip:content-box}
+  ::-webkit-scrollbar-thumb:hover{background:#94a3b8;border:2px solid transparent;background-clip:content-box}
+  ::-webkit-scrollbar-track{background:transparent}
+
+  @media (max-width:760px){
+    .top-inner{padding:10px 14px 8px}
+    .subnav{padding:0 14px 8px}
+    .wrap{padding:16px 14px 36px}
+    .brand h1{font-size:17px}
+    .head-actions{margin-left:0;width:100%}
+    .ent-search{flex:1}
+    .grid{grid-template-columns:1fr}
+    .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .modal-box{padding:18px}
+    .section{scroll-margin-top:150px}
+  }
+
+  /* ===== 动效降级（0918 v2：系统开「减少动态效果」时全站动效归零）===== */
+  @media (prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto}
+    *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+  }
+</style>
+</head>
+<body>
+<h2 class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">发布中心：多平台授权、登录态有效期、人工补发、发布进度看板（跨 Agent 共享）</h2>
+
+<header class="top">
+  <div class="top-inner">
+    <div class="brand">
+      <div class="brand-mark" title="发布中心" data-ico="radioTower">
+        <!-- 0921 图标两连改：share-2（三节点连线，偏抽象）→ megaphone → **radio-tower**（信号塔＝多渠道播发，
+             用户看过色调对比图后点名要它）。⚠ 不再内联第二份 path——图标走 data-ico 由 `const I` 注入（全站图标唯一正本）。 -->
+      </div>
+      <div>
+        <h1>发布中心<span class="badge" id="verBadge">v4 · API</span></h1>
+        <div class="sub">统一授权 · 进度看板 · 人工补发 —— 发文引擎 <b>index.js</b></div>
+      </div>
+    </div>
+    <div class="head-actions">
+      <span class="lbl">当前企业</span>
+      <div class="ent-search">
+        <input id="entSearch" type="text" placeholder="搜索 / 选择企业…" autocomplete="off">
+        <div id="entDropdown" class="ent-dropdown"></div>
+      </div>
+      <!-- 顶栏动作：图标不再内联两份，改 data-ico（值=const I 里的 key），页面加载时统一注入。
+           好处=图标只有一个正本（Lucide 规范化块），换图标不用在 HTML 与 JS 两处改。 -->
+      <button class="ok" id="btnAddEnt" data-ico="plus">新增企业</button>
+      <button class="danger-outline" id="btnDelEnt" data-ico="trash">删除企业</button>
+      <button class="secondary" id="btnRefreshAll" data-ico="rotate" title="只检测登录态，不弹登录窗口">刷新授权</button>
+      <button class="accent" id="btnExport" data-ico="download">导出整体包</button>
+      <button class="theme-btn" id="themeToggle" title="切换亮 / 暗主题"></button>
+    </div>
+  </div>
+  <nav class="subnav">
+    <div class="subnav-track">
+      <a class="nav-pill on" href="#sec-auth" data-sec="sec-auth">平台授权</a>
+      <a class="nav-pill" href="#sec-manual" data-sec="sec-manual">人工补发</a>
+      <a class="nav-pill" href="#sec-feed" data-sec="sec-feed">发布进度</a>
+      <a class="nav-pill" href="#sec-delivery" data-sec="sec-delivery">交付底账</a>
+    </div>
+  </nav>
+</header>
+
+<div class="wrap">
+<div class="banner" id="banner"></div>
+
+<section class="section" id="sec-auth">
+  <div class="sec-head">
+    <h2>平台授权</h2>
+    <div class="sec-tools">
+      <label class="switch" title="把「登录态异常 / 授权失败」的卡片排到最前"><input type="checkbox" id="sortBadFirst"><span class="tk"></span>异常优先</label>
+      <input type="search" id="cardSearch" placeholder="筛选平台…">
+    </div>
+    <div class="hint">统计卡可点击过滤 · 绿边=已授权 · 卡片右上 ✕=取消授权（删本机登录态，不可逆）· 到期口径见卡片悬浮提示 · <b>卡片显示「最近确认可用」时间</b>（不再印推算的到期日期）· 超过 24 小时没检测标琥珀「待复核」，点卡片上的「检测」即现场核验 · Cookie 的平台声明到期仍写在悬浮提示里</div>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div class="cap-line" id="capLine"></div>
+  <div class="filter-chip" id="filterChip" hidden>过滤中：<b id="filterChipLbl"></b>（点我清除）</div>
+  <div class="grid" id="cards"></div>
+</section>
+
+<section class="section" id="sec-manual">
+  <div class="sec-head">
+    <h2>人工补发</h2>
+    <div class="hint">上传文档 → 选平台 → 提交；走的是同一条 CLI 链路（index.js），进度见「发布进度」看板</div>
+  </div>
+  <div class="manual">
+    <div class="m-step"><i>1</i>选择文档与配图</div>
+    <div class="m-row1">
+      <label class="m-drop" id="mnDrop">
+        <input type="file" id="mnFile" accept=".md,.txt,.html,.docx" hidden>
+        <b id="mnDropTitle">选择或拖入文档</b>
+        <span id="mnDropSub">支持 .md / .txt / .html / .docx（docx 自动抽取正文；配图上传前自动压缩）· 发布到当前企业：<b id="mnEnt"></b></span>
+      </label>
+      <div class="m-fields">
+        <label>标题（留空取文档第一个标题）
+          <input id="mnTitle" type="text" placeholder="例：企业 AI 知识库到底该怎么落地"></label>
+        <label>摘要（可选，部分平台用作分享语）
+          <input id="mnSummary" type="text" placeholder="留空不影响发布"></label>
+      </div>
+    </div>
+    <div class="m-img">
+      <div class="m-imghead">
+        <span>配图（可选，最多 4 张 · <b>第 1 张作封面</b>，其余穿插进正文）<span class="m-imgcount" id="mnImgCount"></span></span>
+        <label class="m-imgpick" id="mnImgPick" data-ico="image">
+          <input type="file" id="mnImgs" accept="image/png,image/jpeg,image/webp" multiple hidden>
+          <span id="mnImgPickText">选择图片</span>
+        </label>
+        <button type="button" class="m-imgclear" id="mnImgClear" hidden data-ico="trash">清空全部</button>
+        <span class="m-note" id="mnImgList">未选——将由企业图库自动挑封面 1 张 + 正文 3 张</span>
+      </div>
+      <div class="m-imgbody">
+        <div class="m-imggrid" id="mnImgGrid" hidden></div>
+        <div class="m-imgmode" id="mnImgModeWrap" hidden>
+          <label><input type="radio" name="mnImgMode" value="once" checked> <span><b>仅本次使用</b>（存进该企业库的 <code>_一次性/</code>，<b>不会</b>被以后各批随机挑到）</span></label>
+          <label><input type="radio" name="mnImgMode" value="library"> <span><b>加入企业配图库</b>（命名 <code>配图N</code> 接在后面，<b>会进</b>以后各批的随机配图池）</span></label>
+        </div>
+      </div>
+    </div>
+    <div class="m-step"><i>2</i>选择平台 <span class="m-note" id="mnPlatNote"></span></div>
+    <div class="m-plats" id="mnPlats"></div>
+    <div class="m-foot">
+      <span class="m-step"><i>3</i>提交</span>
+      <div class="m-mode">
+        <label><input type="radio" name="mnMode" value="draft" checked> 存草稿</label>
+        <label><input type="radio" name="mnMode" value="publish"> 正式发布</label>
+        <span class="m-note" id="mnModeNote"></span>
+      </div>
+      <div class="m-actions">
+        <span class="m-note" id="mnStatus"></span>
+        <button class="primary" id="mnSubmit" data-ico="send">提交发布</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="sec-feed">
+  <div class="sec-head">
+    <h2>发布进度</h2>
+    <div class="sec-tools">
+      <label style="font-size:12px;color:var(--muted);margin:0;display:flex;align-items:center;gap:6px">范围
+        <!-- 0918 v6：原生 select 的弹出选项列表是浏览器渲染、CSS 换不了皮（用户截图反馈「还是白方框」）
+             → 换自制胶囊弹层，弹层/选项复用企业下拉（.ent-dropdown/.ent-item）的视觉；
+             选项居中、不带「当前」badge（0918 用户定：小下拉不需要）。
+             隐藏 input 保留 id=feedRange，.value 与 change 事件契约不变，renderFeed 零改动。 -->
+        <span class="pill-dd">
+          <input type="hidden" id="feedRange" value="today">
+          <button type="button" id="feedRangeBtn" class="pill-select pill-dd-btn" aria-haspopup="listbox" aria-expanded="false">今天</button>
+          <div id="feedRangeList" class="ent-dropdown" role="listbox">
+            <div class="ent-item" data-value="today" data-label="今天">今天</div>
+            <div class="ent-item" data-value="7" data-label="近 7 天">近 7 天</div>
+          </div>
+        </span>
+      </label>
+      <label class="switch" title="勾选后看全部企业；默认只看上方「当前企业」，避免把别家的数字当成这家的"><input type="checkbox" id="feedAllEnt"><span class="tk"></span>全部企业</label>
+      <span id="feedUpdated" style="font-size:11.5px;color:var(--muted2)"></span>
+      <!-- 0918 用户反馈「批次列表只看到 2 个、还不全」→ 给出总数与展开/收起（框内可滚动，滚动条已加粗可见） -->
+      <span id="feedCount" style="font-size:11.5px;color:var(--muted2)"></span>
+      <button id="feedExpandAll" class="secondary" data-ico="chevronsDown" style="padding:5px 10px;font-size:12px">展开全部</button>
+      <button id="feedCollapseAll" class="secondary" data-ico="chevronsUp" style="padding:5px 10px;font-size:12px">收起全部</button>
+    </div>
+    <div class="hint">读 CLI 的发布事件流 + progress.json 汇总 —— 默认只看上方「当前企业」，勾「全部企业」看全量；本页只做授权与进度，发文一律走 index.js</div>
+  </div>
+  <div class="stats" id="feedStats"></div>
+  <div class="feed-live" id="feedLive"></div>
+  <div class="jobs" id="jobs"><div class="empty">— 暂无发布批次（下次跑 index.js 时会实时出现） —</div></div>
+  <details class="feed-fails" id="feedFailsWrap" hidden>
+    <summary id="feedFailsSummary">最近失败 / 待处理</summary>
+    <div class="jobs" id="feedFails"></div>
+  </details>
+</section>
+
+<section class="section" id="sec-delivery">
+  <div class="sec-head">
+    <h2>交付底账 <span class="sec-tag">1112 口径 · 外部机远程实例受控</span></h2>
+    <div class="sec-tools">
+      <label style="font-size:12px;color:var(--muted);margin:0;display:flex;align-items:center;gap:6px">日期<input type="date" id="dlDate" class="dl-date"></label>
+      <button id="dlRefresh" class="secondary" style="padding:5px 10px;font-size:12px">刷新</button>
+      <span id="dlUpdated" style="font-size:11.5px;color:var(--muted2)"></span>
+    </div>
+    <div class="dl-kicker">
+      <span class="dl-kicker-i"><b>计划</b>本地批次 · GEO manifest · 官网报告 · 媒体配额</span>
+      <span class="dl-kicker-i"><b>执行</b>progress 断点 ∪ 发布事件流</span>
+      <span class="dl-kicker-i"><b>核验</b>对外链接在档 · 回填证据 · 媒体 taskId</span>
+      <span class="dl-kicker-i"><b>交付</b>当日产物文档</span>
+    </div>
+    <div class="dl-note">1112 起外部机<b>不再回传发布批次状态</b>：名单内机器的告警行／裸仓 progress／心跳／回执不再当状态判据，改由公司机 OpenChamber 经 relay 控制远程实例核验。本区只读、不改任何业务文件；展示全部在册客户，不受上方企业选择影响；访客可见性复验要看各家「每日发布结果」的复验段。</div>
+  </div>
+  <div class="dl-remote" id="dlRemote" aria-live="polite"><div class="ri-title"><span class="ri-dot"></span>远程实例</div><span class="ri-note">正在读取策略…</span></div>
+  <div class="banner" id="dlWarn"></div>
+  <div class="stats" id="dlStats"></div>
+  <div class="hint" id="dlSub"></div>
+  <details class="dl-scope"><summary>数据口径与本区边界</summary><ul>
+    <li>公司机侧证据：本地批次文件、progress.json、发布事件流、GEO manifest、媒体订单、官网报告、产物库当日文档、日台账。</li>
+    <li>远程实例承接的客户：本区<b>不判定</b>其批次完成数与交付物；回传类告警按策略正本 <code>publish-pipeline/cron/flight-watch-no-return.json</code> 抑制，并显式标一条 <code>REMOTE_INSTANCE_CONTROL</code>。</li>
+    <li>策略读不到＝fail-closed 回退本地判据，不静默抑制；判定实现＝<code>publish-pipeline/lib/remote-instances.js</code>。</li>
+    <li>状态五档：完成／待补／阻塞／停摆／<b>远程实例</b>（需到实例侧核验，不等于「没干活」）。</li>
+  </ul></details>
+  <div class="dl-rows" id="dlRows"><div class="empty">— 正在读交付底账 —</div></div>
+</section>
+
+<div class="foot">发布中心 · 运行于本机 <b>127.0.0.1:9876</b> · 授权态与进度数据仅存本机 · 发文引擎 <b>index.js</b> · <span id="footVer"></span></div>
+</div>
+
+<div class="modal-bg" id="modal">
+  <div class="modal-box">
+    <h3 id="modalText">确认操作?</h3>
+    <div id="modalBody" class="modal-body" hidden></div>
+    <div id="modalInputWrap" style="display:none"><input id="modalInput" type="text"></div>
+    <div class="modal-actions">
+      <button id="modalCancel">取消</button>
+      <button id="modalAlt" class="secondary" hidden>保留登录数据并删除</button>
+      <button class="primary" id="modalOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// 平台卡片配置:publish=true 表示该平台适配器已支持正式发布(不勾"存草稿"即直发)
+const PUBLISH_READY = ['toutiao','baijiahao','zhihu','csdn','sohu','xiaohongshu','netease','bilibili','shunqi','weibo','kuaishou','douyin','channels','yidian'];
+const PLATFORMS = [
+  {id:'toutiao',name:'今日头条',icon:'/icons/toutiao.png'},
+  {id:'baijiahao',name:'百家号',icon:'/icons/baijiahao.ico'},
+  {id:'zhihu',name:'知乎',icon:'/icons/zhihu.ico'},
+  {id:'csdn',name:'CSDN',icon:'/icons/csdn.ico'},
+  {id:'sohu',name:'搜狐号',icon:'/icons/sohu.ico'},
+  {id:'weixin',name:'微信公众号',icon:'/icons/weixin.png'},
+  {id:'netease',name:'网易号',icon:'/icons/netease.ico'},
+  {id:'xiaohongshu',name:'小红书',icon:'/icons/xiaohongshu.ico'},
+  {id:'shunqi',name:'顺企网',icon:'/icons/shunqi.ico'},
+  {id:'bilibili',name:'B站专栏',icon:'/icons/bilibili.ico?v=0904'},
+  {id:'weibo',name:'微博',icon:'/icons/weibo.ico'},
+  {id:'kuaishou',name:'快手图文',icon:'/icons/kuaishou.png?v=20260909c'},
+  {id:'douyin',name:'抖音图文',icon:'/icons/douyin.png?v=20260909c'},
+  // 0911：新增平台务必同步本名单——漏了会走下面的兜底（曾一律回落成公众号图标）。
+  // publish:false = 只授权不发文（卡片显示「仅授权」、不进「人工补发」勾选框）。
+  // 0914：一点号已进正式批次（首篇正式发布稿审核通过），去掉 publish:false 并加入 PUBLISH_READY。
+  {id:'yidian',name:'一点号',icon:'/icons/yidian.ico'},
+  // 0912：视频号图文（channels.v4.js，助手 UI 自动化）。已真机验证 draft+publish 全链路，进正式发布名单。
+  {id:'channels',name:'视频号图文',icon:'/icons/channels.png'}
+];
+const platName = (id) => ((PLATFORMS.find(p => p.id === id) || {}).name) || id || '-';
+let activeEnt = '', allEnts = [], lastCards = null;   // lastCards：最近一次 /api/status 的卡片状态（人工补发区用）
+// ── 图标（0918 用户定：改用**开源图标库**，不再手搓 path）────────────────────────
+// 来源：Lucide Icons v1.47.0（https://lucide.dev，ISC 许可；取自 lucide-static@1.47.0 的 SVG）
+// 用法：本对象在页面里被模板字符串引用（`${I.search}检测`）。SVG 已规范化——去掉 class/width/height/
+//      xmlns 与许可注释，保留 viewBox 与 stroke="currentColor"（尺寸/颜色一律交给 CSS 控制）。
+// ⚠ 换图标/加图标：从同一版本号取 SVG 再按上面规则规范化，别手改 path（错一个字符＝隐形坏图标）。
+const I = {
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /><path d="M12 5v14" /></svg>',
+  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11v6" /><path d="M14 11v6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M3 6h18" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>',
+  rotate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /></svg>',
+  refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" /></svg>',
+  download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" /></svg>',
+  sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" /></svg>',
+  moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.203.0.113.10.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" /></svg>',
+  key: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" /><circle cx="16.5" cy="7.5" r=".5" fill="currentColor" /></svg>',
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-4.34-4.34" /><circle cx="11" cy="11" r="8" /></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>',
+  ban: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="M4.929 4.929 19.07 19.071" /></svg>',
+  image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></svg>',
+  send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z" /><path d="m21.854 2.147-10.94 10.939" /></svg>',
+  radioTower: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 16.1C1 12.2 1 5.8 4.9 1.9" /><path d="M7.8 4.7a6.14 6.14 0 0 0-.8 7.5" /><circle cx="12" cy="9" r="2" /><path d="M16.2 4.8c2 2 2.26 5.11.8 7.47" /><path d="M19.1 1.9a9.96 9.96 0 0 1 0 14.1" /><path d="M9.5 18h5" /><path d="m8 22 4-11 4 11" /></svg>',
+  chevronDown: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg>',
+  chevronsUp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 11-5-5-5 5" /><path d="m17 18-5-5-5 5" /></svg>',
+  chevronsDown: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 6 5 5 5-5" /><path d="m7 13 5 5 5-5" /></svg>',
+  layoutGrid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1" /><rect width="7" height="7" x="14" y="3" rx="1" /><rect width="7" height="7" x="14" y="14" rx="1" /><rect width="7" height="7" x="3" y="14" rx="1" /></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>',
+  logIn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10 17 5-5-5-5" /><path d="M15 12H3" /><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" /></svg>',
+  alertTriangle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /><path d="M12 9v4" /><path d="M12 17h.01" /></svg>',
+  copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></svg>',
+  externalLink: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></svg>',
+  power: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v10" /><path d="M18.4 6.6a9 9 0 1 1-12.77.04" /></svg>',
+  eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" /><circle cx="12" cy="12" r="3" /></svg>',
+  shieldCheck: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /><path d="m9 12 2 2 4-4" /></svg>',
+  listChecks: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5h8" /><path d="M13 12h8" /><path d="M13 19h8" /><path d="m3 17 2 2 4-4" /><path d="m3 7 2 2 4-4" /></svg>'
+};
+
+// ===== 图标注入（0918 用户定：图标改用开源图标库 Lucide；本页只有 `const I` 一个正本）=====
+// 带 `data-ico="key"` 的元素在加载时统一注入对应 SVG（顶栏四个动作、展开/收起、「选择图片」等
+// 静态 HTML 里的图标都走这条路）。JS 模板里直接 `I.xxx` 拼，不必再内联一份 path。
+document.querySelectorAll('[data-ico]').forEach((el) => {
+  const svg = I[el.dataset.ico];
+  if (svg) el.insertAdjacentHTML('afterbegin', svg);
+});
+
+// ===== 主题（亮/暗，localStorage 持久化；默认跟随系统）=====
+function applyTheme(t) {
+  document.documentElement.setAttribute('data-theme', t);
+  document.getElementById('themeToggle').innerHTML = t === 'dark' ? I.sun : I.moon;
+  localStorage.setItem('pubhub-theme', t);
+}
+{
+  const saved = localStorage.getItem('pubhub-theme');
+  const sys = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  applyTheme(saved || sys);
+}
+document.getElementById('themeToggle').addEventListener('click', () => {
+  applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+});
+
+async function api(path, opts={}) {
+  const method = opts.method || 'GET';
+  // 1112：旧实现只给 GET 上超时。挂起的 POST（授权/检测/补发/导出）会让按钮永久 disabled 且无恢复路径。
+  // 授权动作最长 10 分钟，调用方显式传 timeoutMs:0 关掉超时；其余 POST 默认 2 分钟兜底。
+  const timeoutMs = opts.timeoutMs ?? (method === 'GET' ? 20000 : 120000);
+  const controller = new AbortController();
+  const timer = timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const r = await fetch(path, {method, headers:{'Content-Type':'application/json'},
+      body:opts.body?JSON.stringify(opts.body):undefined, signal:controller.signal});
+    let data = {};
+    try { data = await r.json(); } catch (_) { /* 421/403/415 之类可能不是 JSON，别吞成解析异常 */ }
+    return r.ok ? data : { error: (data && data.error) || ('HTTP ' + r.status + '（' + r.statusText + '）'), status: r.status };
+  } catch(e) {
+    return { error: controller.signal.aborted ? ('请求超时（' + Math.round(timeoutMs/1000) + 's），请重试') : e.message, status: 0 };
+  } finally { if (timer) clearTimeout(timer); }
+}
+function toast(msg, type='info', ms=3000) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'toast show '+type;
+  clearTimeout(toast._t); toast._t = setTimeout(()=>{t.className='toast '+type}, ms);
+}
+function fmtAgo(ts){if(!ts)return '从未检测';const s=Math.floor((Date.now()-ts)/1000);if(s<60)return '刚刚';if(s<3600)return Math.floor(s/60)+'分钟前';if(s<86400)return Math.floor(s/3600)+'小时前';return Math.floor(s/86400)+'天前'}
+function fmtDate(ts){if(!ts)return '';const d=new Date(ts);const p=n=>(n<10?'0':'')+n;return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
+function fmtTime(ts){if(!ts)return '';const d=new Date(ts);const p=n=>(n<10?'0':'')+n;return p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds())}
+function fmtDateTime(ts){return ts?fmtDate(ts)+' '+fmtTime(ts).slice(0,5):''}
+function statusMeta(status) {
+  // 1028：cancelled 只表示「这次授权动作被中止」，不是一种授权状态；服务端已按凭证还原，
+  // 这里再兜一层，历史缓存里也不该再出现「已取消」胶囊。
+  const m = {unauthorized:['gray','未授权'],authorized:['green','已授权'],authorizing:['blue','授权中…'],checking:['blue','检测中…'],failed:['red','授权失败'],cancelled:['gray','未授权']};
+  const [cls,txt]=m[status]||m.unauthorized;
+  return {color:cls, txt};   // 0918 v4：已授权统一绿色（用户定），去掉「授权超 3 天转琥珀」的旧提醒——临期提示由「剩 N 天」胶囊与寿命条承担
+}
+function uiConfirm(text) {
+  return new Promise(res => {
+    const m = document.getElementById('modal');
+    const body = document.getElementById('modalBody');
+    const ok = document.getElementById('modalOk'), cc = document.getElementById('modalCancel'), alt = document.getElementById('modalAlt');
+    // 长句不再整段塞进 <h3>：首句问句作标题，余下正文用正常字号与行高。
+    const src = String(text || '');
+    const mq = /^(.{1,40}?[？?])\s*/.exec(src);
+    document.getElementById('modalText').textContent = mq ? mq[1] : '请确认';
+    const rest = mq ? src.slice(mq[0].length).trim() : src;
+    body.hidden = !rest; body.textContent = rest;
+    document.getElementById('modalInputWrap').style.display = 'none';
+    alt.hidden = true; alt.onclick = null; ok.className = 'primary';
+    m.classList.add('show');
+    const close = v => {
+      m.classList.remove('show'); ok.onclick = null; cc.onclick = null;
+      body.hidden = true; body.textContent = '';
+      res(v);
+    };
+    ok.onclick = () => close(true);
+    cc.onclick = () => close(false);
+  });
+}
+// 1028：三选一确认（删除企业：清理登录态 / 保留登录数据 / 取消）。
+// 原来的第二次 uiConfirm 把「取消」当成了「保留登录数据」——按 Esc 或点遮罩都还会 DELETE，
+// 用户以为取消了，企业登记其实已经没了。三态必须显式区分。
+function uiChoice(title, opts = {}) {
+  return new Promise(res => {
+    const m = document.getElementById('modal');
+    const body = document.getElementById('modalBody');
+    const ok = document.getElementById('modalOk'), cc = document.getElementById('modalCancel'), alt = document.getElementById('modalAlt');
+    document.getElementById('modalText').textContent = title;
+    // bodyHtml 只由本文件的静态模板 + mnEsc(企业名) 组成，不接后端/用户自由文本。
+    body.hidden = !opts.bodyHtml; body.innerHTML = opts.bodyHtml || '';
+    document.getElementById('modalInputWrap').style.display = 'none';
+    ok.textContent = opts.okText || '确定';
+    ok.className = opts.okClass || 'primary';
+    cc.textContent = opts.cancelText || '取消';
+    alt.textContent = opts.altText || '';
+    alt.className = opts.altClass || 'secondary';
+    alt.hidden = !opts.altText;
+    m.classList.add('show');
+    const close = v => {
+      m.classList.remove('show');
+      ok.onclick = null; cc.onclick = null; alt.onclick = null;
+      ok.textContent = '确定'; ok.className = 'primary'; cc.textContent = '取消';
+      alt.textContent = ''; alt.className = 'secondary'; alt.hidden = true;
+      body.hidden = true; body.innerHTML = '';
+      res(v);
+    };
+    ok.onclick = () => close('ok');
+    alt.onclick = () => close('alt');
+    cc.onclick = () => close(null);
+  });
+}
+function uiPrompt(title, placeholder = '') {
+  return new Promise(res => {
+    const m = document.getElementById('modal');
+    const body = document.getElementById('modalBody');
+    const inp = document.getElementById('modalInput');
+    const ok = document.getElementById('modalOk'), cc = document.getElementById('modalCancel'), alt = document.getElementById('modalAlt');
+    document.getElementById('modalText').textContent = title;
+    body.hidden = true; body.textContent = '';
+    document.getElementById('modalInputWrap').style.display = 'block';
+    inp.value = ''; inp.placeholder = placeholder;
+    alt.hidden = true; alt.onclick = null; ok.className = 'primary';
+    m.classList.add('show');
+    const close = v => {
+      m.classList.remove('show'); document.getElementById('modalInputWrap').style.display = 'none';
+      ok.onclick = null; cc.onclick = null; body.hidden = true; body.textContent = '';
+      res(v);
+    };
+    ok.onclick = () => { const v = inp.value.trim(); if (!v) { toast('请输入内容', 'err'); return; } close(v); };
+    cc.onclick = () => close(null);
+  });
+}
+// 0918 新增：Esc 与点击遮罩 = 取消（把取消按钮的点击事件转发出去即可，复用上面的 close 逻辑）
+document.getElementById('modal').addEventListener('mousedown', (e) => { if (e.target === e.currentTarget) document.getElementById('modalCancel').click(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.getElementById('modal').classList.contains('show')) document.getElementById('modalCancel').click(); });
+
+async function loadEnts() {
+  const e = await api('/api/enterprises');
+  if (e.error) { toast('服务未就绪: '+e.error, 'err'); return; }
+  const changed = activeEnt !== e.active;
+  allEnts = e.list||[]; activeEnt = e.active;
+  if (changed) clearEnterpriseCards(activeEnt ? '正在读取企业授权状态…' : '暂无企业，请点击「新增企业」');
+  document.getElementById('entSearch').value = e.active || '';
+  renderDropdown('', false);   // 0918 v5：只刷新内容不展开——原来这里会展开下拉，叠上 render() 的 5s 轮询，下拉会自己反复弹开
+}
+function renderDropdown(filter, show = true) {   // show=false：静默重渲染（loadEnts/render 轮询用），不打扰当前界面
+  const dd = document.getElementById('entDropdown');
+  const f = (filter || '').toLowerCase();
+  const items = allEnts.filter(n => !f || n.toLowerCase().includes(f));
+  // 1112：企业名来自用户输入 → 服务端 → 回显；旧实现直接插值，含引号可断属性、含标签可注入 DOM。
+  // 同一文件 uiChoice 的模板早就用了 mnEsc，这里补齐成同一套口径。
+  if (!items.length) {
+    dd.innerHTML = `<div class="ent-empty">无匹配企业<div style="margin-top:8px"><button class="primary" id="ddAddEnt">＋ 新增 "${mnEsc(filter)}"</button></div></div>`;
+  } else {
+    dd.innerHTML = items.map(n => `<div class="ent-item${n===activeEnt?' active':''}" data-name="${mnEsc(n)}"><span>${mnEsc(n)}</span>${n===activeEnt?'<span class="badge">当前</span>':''}</div>`).join('');
+  }
+  if (show) dd.classList.add('show');
+}
+function closeDropdown(){ document.getElementById('entDropdown').classList.remove('show'); }
+// 0918 v5：点下拉组件之外任意处 = 关下拉（原来只在 input blur 时关；input 没聚焦过时下拉永远关不掉）
+document.addEventListener('mousedown', (e) => { if (!e.target.closest('.ent-search')) closeDropdown(); });
+async function switchEnt(name) {
+  if (name === activeEnt) { closeDropdown(); return; }
+  const r = await api('/api/enterprises/active', {method:'PUT', body:{name}});
+  if (r && r.error) {
+    toast(r.error + '，已重新同步企业列表', 'err');
+    await loadEnts(); await render();
+    return;
+  }
+  activeEnt = name;
+  clearEnterpriseCards('正在读取企业授权状态…');
+  document.getElementById('entSearch').value = name;
+  closeDropdown();
+  await render();
+  renderFeed();
+}
+const entInput = document.getElementById('entSearch');
+entInput.addEventListener('focus', () => renderDropdown(entInput.value));
+entInput.addEventListener('input', () => renderDropdown(entInput.value));
+entInput.addEventListener('blur', () => setTimeout(closeDropdown, 180));
+document.getElementById('entDropdown').addEventListener('mousedown', (e) => {
+  const item = e.target.closest('.ent-item');
+  if (item) { switchEnt(item.dataset.name); return; }
+  const addBtn = e.target.closest('#ddAddEnt');
+  if (addBtn) { document.getElementById('btnAddEnt').click(); closeDropdown(); return; }
+});
+document.getElementById('btnAddEnt').addEventListener('click', async () => {
+  const name = await uiPrompt('请输入新企业名称', '如:东莞市示例企业A有限公司');
+  if (!name) return;
+  const r = await api('/api/enterprises', {method:'POST', body:{name}});
+  if (r.error) { toast(r.error, 'err'); return; }
+  await api('/api/enterprises/active', {method:'PUT', body:{name}});
+  toast('已新增企业「'+name+'」', 'success');
+  if (r.imageDirNote) toast(r.imageDirNote, r.imageDirNote.startsWith('⚠')?'err':'info', 6000);
+  await loadEnts(); await render();
+});
+document.getElementById('btnDelEnt').addEventListener('click', async () => {
+  const name = activeEnt;
+  if (!name) { toast('请先选择企业', 'err'); return; }
+  if (!allEnts.includes(name)) { toast('企业「' + name + '」已不在列表中，正在重新同步…', 'err'); await loadEnts(); await render(); return; }
+  const choice = await uiChoice(
+    '删除企业「' + name + '」？',
+    {
+      bodyHtml: '<p>删除后不可撤销。请选择是否同时删除本机保存的登录态：</p>'
+        + '<div class="modal-choice">'
+        + '<div class="row"><b>保留登录数据并删除</b><span>只删企业登记与授权状态；profiles/' + mnEsc(name) + '/ 保留，之后加回同名企业可复用登录态。</span></div>'
+        + '<div class="row"><b>清理登录态并删除</b><span>同时删除 profiles/' + mnEsc(name) + '/，不可逆，之后必须重新扫码/登录。</span></div>'
+        + '</div>'
+        + '<p>企业配图中的文件不会删除。</p>',
+      okText: '保留登录数据并删除',
+      okClass: 'primary',
+      altText: '清理登录态并删除',
+      altClass: 'danger',
+      cancelText: '取消'
+    }
+  );
+  if (!choice) return;
+  const clean = choice === 'alt';
+  const r = await api('/api/enterprises/' + encodeURIComponent(name) + (clean?'?clean=1':''), {method:'DELETE'});
+  if (r.error) { toast(r.error, 'err', 9000); await loadEnts(); await render(); return; }
+  toast('已删除企业「'+name+'」', 'success');
+  if (r.imageDirNote) toast(r.imageDirNote, r.imageDirNote.startsWith('⚠')?'err':'info', 6000);
+  await loadEnts(); await render();
+});
+document.getElementById('btnRefreshAll').addEventListener('click', async () => {
+  const btn = document.getElementById('btnRefreshAll');
+  const ent = activeEnt;
+  if (!ent) { toast('请先选择企业', 'err'); return; }
+  if (btn.disabled) return;
+  btn.disabled = true; const old = btn.innerHTML; btn.innerHTML = I.rotate + '刷新中…';
+  // 0918：预估时间随平台数走（每批 3 个并发、0918 实测每批 13~33 秒：冷启动慢、跑热后快）
+  // ——原来写死的「约10~20秒」在 15 平台下实测全程 82~112 秒，早失真了。
+  // 跑起来后按钮每 2 秒按实测批耗时刷新「检测 N/M · 剩约 X」。
+  const batches = Math.ceil(PLATFORMS.length / 3);
+  const lo = batches * 13, hi = batches * 25;
+  const estTxt = hi < 60 ? ('约' + lo + '~' + hi + '秒') : ('约' + Math.round(lo / 60) + '~' + Math.round(hi / 60) + '分钟');
+  toast('并发检测「' + ent + '」全部 ' + PLATFORMS.length + ' 个平台登录态（每批 3 个，' + estTxt + '）…', 'info', 9000);
+  let timer = null;
+  try {
+    timer = setInterval(async () => {
+      const s = await api('/api/check-all/progress?enterprise=' + encodeURIComponent(ent));
+      // await 回来后按钮可能已被主流程复原（检测结束与最后一轮轮询的竞态），写前再核一次
+      if (!s || s.error || !s.running || !btn.disabled) return;
+      if (s.estRemainMs > 0) {
+        const rem = Math.max(1, Math.round(s.estRemainMs / 1000));
+        const remTxt = rem >= 60 ? (Math.round(rem / 60) + '分钟') : (rem + '秒');
+        btn.innerHTML = I.rotate + '检测 ' + s.done + '/' + s.total + ' · 剩约' + remTxt;
+      } else {
+        btn.innerHTML = I.rotate + '检测 ' + s.done + '/' + s.total + ' · 比预估慢…';
+      }
+    }, 2000);
+    const r = await api('/api/check-all?enterprise=' + encodeURIComponent(ent), {method:'POST'});
+    if (r.error) { toast(r.error, 'err'); return; }
+    if (r.okCount === r.total) toast('✓ 全部 '+r.total+' 个平台登录态有效', 'success', 5000);
+    else toast('⚠ '+r.okCount+'/'+r.total+' 有效,其余需重新授权', 'info', 6000);
+  } finally {
+    clearInterval(timer);
+    btn.disabled = false; btn.innerHTML = old;
+    await render();
+  }
+});
+document.getElementById('btnExport').addEventListener('click', async () => {
+  const btn = document.getElementById('btnExport');
+  if (!(await uiConfirm('导出空白企业通用包？包含便携运行环境与代码，不带企业登记、客户机承接记录、登录态及默认排除的图片和知识库。新机需新增企业后授权；安全解压会保留目标机已有企业。完成后浏览器自动下载。'))) return;
+  btn.disabled = true;
+  // 0918 修：原来用 textContent 覆写，按钮上的 SVG 图标一去不返（打包后按钮变成纯文字）；
+  // 现在统一用 innerHTML 保留图标，"要换文案就整块换"。
+  const EXP_ICON = I.download;   // 0918：图标取自 `const I`（Lucide），不再内联第二份 path
+  const reset = () => { btn.disabled = false; btn.innerHTML = EXP_ICON + '导出整体包'; };
+  const r = await api('/api/export', {method:'POST'});
+  if (r.error) { reset(); toast(r.error, 'err'); return; }
+  if (r.running && !r.started) { reset(); toast('整体包打包进行中,请稍候', 'info'); return; }
+  toast('整体包打包已启动（约1~3分钟），期间可正常使用其他功能', 'info', 8000);
+  let waited = 0;
+  while (waited < 900) {
+    await new Promise(res=>setTimeout(res,3000)); waited += 3;
+    let s;
+    try { s = await api('/api/export/status'); } catch (e) { continue; }
+    if (!s.running && s.last && s.last.done) {
+      if (s.last.ok) {
+        toast('✓ 整体包就绪: '+s.last.file+'('+s.last.sizeMb+' MB)，开始下载…', 'success', 8000);
+        const a = document.createElement('a');
+        a.href = '/api/export/download';
+        a.download = s.last.file || 'WorkbuddyWorkSpace.zip';
+        document.body.appendChild(a); a.click(); a.remove();
+      } else {
+        toast('导出失败: '+(s.last.error||'未知'), 'err');
+        if (s.last.log) console.log('[export log]', s.last.log);
+      }
+      reset();
+      return;
+    }
+    btn.innerHTML = EXP_ICON + '打包中… ' + waited + 's';
+  }
+  reset();
+  toast('打包超时(>15分钟)，请重试或看服务端日志', 'err');
+});
+
+async function auth(platform) {
+  // 1028：企业作用域在**点击动作这一刻**钉住——服务端 active 是全局单值，别的标签页/会话切企业后
+  // 再读 activeEnt 可能已经变了；不钉住就会出现「确认框写着 A 企业，实际 revoke 了 B 企业」。
+  const ent = activeEnt;
+  if (!ent) { toast('请先新增或选择企业', 'err'); return; }
+  const r = await api('/api/auth/' + platform + '?enterprise=' + encodeURIComponent(ent), {method:'POST', timeoutMs:0});
+  if (r.error) { toast(r.error, 'err'); return; }
+  toast('已启动「'+platform+'」授权,请在弹出浏览器手动登录', 'info', 4000);
+  render();
+}
+async function check(platform) {
+  const ent = activeEnt;
+  if (!ent) { toast('请先选择企业', 'err'); return; }
+  toast('正在检测「' + platform + '」登录态，约 10-30 秒，请稍候…', 'info', 10000);
+  const r = await api('/api/check/' + platform + '?enterprise=' + encodeURIComponent(ent), {method:'POST'});
+  if (r && r.skipped) toast('检测跳过：' + (r.msg || '该平台正忙'), 'info', 5000);
+  else if (r && r.err) toast('检测失败：' + r.err, 'err', 6000);
+  else toast(r && r.ok ? '✅「' + platform + '」登录态有效' : '❌「' + platform + '」登录态无效，请重新授权', r && r.ok ? 'info' : 'err', 6000);
+  render();
+}
+async function cancel(platform) {
+  const ent = activeEnt;
+  if (!ent) { toast('请先选择企业', 'err'); return; }
+  if (!(await uiConfirm('确认中止「'+platform+'」当前的授权流程？已有登录态不会被删除，卡片会回到中止前的状态。'))) return;
+  const r = await api('/api/auth/' + platform + '/cancel?enterprise=' + encodeURIComponent(ent), {method:'POST'});
+  if (r.cancelled) {
+    const back = r.restoredStatus === 'authorized' ? '，按原「已授权」状态显示' : '';
+    toast('已中止「'+platform+'」授权'+back, 'info');
+  } else toast('该平台没有进行中的授权', 'info');
+  render();
+}
+// 收回授权（0914）：删除本机保存的登录态，不可逆 —— 先二次确认，再把服务端结果如实回显
+async function revoke(platform) {
+  const ent = activeEnt;
+  if (!ent) { toast('请先选择企业', 'err'); return; }
+  const name = (PLATFORMS.find(x=>x.id===platform)||{}).name || platform;
+  const ok = await uiConfirm('确认取消「'+name+'」的授权？ 这会删除本机保存的登录态（profiles/'+ent+'/'+platform+'），之后需要重新扫码/登录才能再发布。');
+  if (!ok) return;
+  const r = await api('/api/auth/' + platform + '/revoke?enterprise=' + encodeURIComponent(ent), {method:'POST'});
+  if (r.error) { toast(r.error, 'err', 5000); return; }
+  if (r.profileDeleted) {
+    toast('已取消「'+name+'」授权（登录态已删除）', 'info', 4000);
+  } else {
+    toast('「'+name+'」授权态已清除，但登录态目录删除失败：'+(r.err||'未知原因'), 'err', 6000);
+  }
+  render();
+}
+// ===== 卡片过滤 / 搜索 / 排序（0918 新增，状态持久化；不改变任何数据，只动展示）=====
+let cardFilter = localStorage.getItem('pubhub-filter') || 'all';   // all | authorized | pending | bad
+let cardSearchTxt = '';
+let badFirst = localStorage.getItem('pubhub-sort-badfirst') === '1';
+document.getElementById('sortBadFirst').checked = badFirst;
+document.getElementById('sortBadFirst').addEventListener('change', (e) => {
+  badFirst = e.target.checked;
+  localStorage.setItem('pubhub-sort-badfirst', badFirst ? '1' : '0');
+  renderCards();
+});
+document.getElementById('cardSearch').addEventListener('input', (e) => { cardSearchTxt = e.target.value.trim().toLowerCase(); renderCards(); });
+document.getElementById('filterChip').addEventListener('click', () => setFilter('all'));
+function setFilter(f) {
+  cardFilter = f;
+  localStorage.setItem('pubhub-filter', f);
+  renderStats();
+  renderCards();
+}
+// 卡片分类（与统计口径严格一致）：bad=登录态失效/授权失败；authorized=已授权；其余=pending
+// 「这张卡算不算登录态失效」的唯一判据——卡片渲染与统计徽标同源（1012 起多一档 no-credential：
+// 后端探测确认 profile 里没有任何登录凭证 Cookie，客户机头条当时 status 还挂着 authorized、
+// 卡片显示「预计到期」，直到发布器实测才暴露）。
+function isExpiredCard(c) {
+  // 1028：授权/检测进行中优先按 pending 显示——旧 no-credential 结论文档在新登录成功前还在，
+  // 不挡住就会在「授权中…」的卡上同时显示红色「登录态失效」，统计也把它算进异常。
+  if (c && (c.status === 'authorizing' || c.status === 'checking')) return false;
+  // 1028：客户机承接的平台，登录态根本不在这台机——不参与本机「失效」判定与异常计数。
+  if (c && c.client) return false;
+  const ex = c.expiry;
+  // 1028（用户定）：读不到登录凭证 Cookie 就不该显示「已授权/已登录」，也不该拿红色「失效」吓人——
+  // 没有凭证就是没登录（CSDN/搜狐/公众号的游客首页会被页面层误判成已登录，凭证层才是硬门）。
+  // 只有「状态还挂着 authorized、凭证却读不到」才算真失效；检测过一次但从未登录的卡回到中性「未授权」。
+  if (ex && ex.kind === 'no-credential') return c.status === 'authorized';
+  const hasLoginState = !!ex && (ex.kind === 'cookie' || ex.kind === 'session');
+  // 已授权但硬到期日已过（longTerm 除外——那只是评估窗，不是硬到期）也算失效。
+  // 否则卡片写着「已到期 12 天」、胶囊还挂绿色「已授权」，自相矛盾（示例企业D头条实测）。
+  // 沿革：1028 立此判据 → 1109 用户定 A 以「日期是推算值」删掉它（只改了页面与 test-expired-label
+  // 副本、没同步 test-enterprise-lifecycle 的用例，1f2 自 11-09 起红）→ **1111 用户定撤销 1109 A
+  // 的判据部分、恢复判失效**；但只认 kind=cookie 的硬到期（estimate＝读不到 Cookie 的平台上限
+  // 推算值，正是 1109 反对的那张「顺企天天在用却显示已到期」的形状，不参与失效判定）。
+  // 显示层「证据式／待复核」口径不变（1109 的显示部分仍有效）。
+  if (c.status === 'authorized' && ex && !ex.longTerm && ex.kind === 'cookie' && ex.at && ex.at < Date.now()) return true;
+  return c.status === 'unauthorized' && !!c.lastCheck && hasLoginState;
+}
+
+function cardCategory(c, expired) {
+  if (c && c.client) return 'client';
+  if (expired || c.status === 'failed') return 'bad';
+  if (c.status === 'authorized') return 'authorized';
+  return 'pending';
+}
+
+let renderSequence = 0;
+function clearEnterpriseCards(message) {
+  lastCards = {};
+  renderStats();
+  const empty = document.createElement('div');
+  empty.className = 'empty';
+  empty.textContent = message;
+  document.getElementById('cards').replaceChildren(empty);
+  document.getElementById('banner').className = 'banner';
+  document.getElementById('mnEnt').textContent = activeEnt || '未选择企业';
+  document.getElementById('btnDelEnt').disabled = !activeEnt;
+  document.getElementById('btnRefreshAll').disabled = !activeEnt;
+  syncManualPlats();
+}
+async function render() {
+  // 允许并发：renderSequence 负责丢弃过期结果。不要加 renderBusy 闸门——
+  // test-enterprise-lifecycle 明确要求旧请求未回时，新 render 仍能立即清掉旧企业的卡。
+  return renderInner();
+}
+async function renderInner() {
+  const sequence = ++renderSequence;
+  let entChanged = false;
+  // 每次渲染先以服务端企业列表为准，自愈本地陈旧状态（如显示已删除/不存在的企业）
+  const ent = await api('/api/enterprises');
+  if (sequence !== renderSequence) return;
+  if (ent.error) { clearEnterpriseCards('企业列表读取失败：' + ent.error); return; }
+  if (!ent.error && Array.isArray(ent.list)) {
+    allEnts = ent.list;
+    const srvActive = ent.active || allEnts[0] || '';
+    if (activeEnt !== srvActive) {
+      if (activeEnt && !allEnts.includes(activeEnt)) toast('企业列表已更新，请选择需要操作的企业', 'info');
+      activeEnt = srvActive;
+      entChanged = true;
+      document.getElementById('entSearch').value = activeEnt;
+      renderDropdown('', false);   // 0918 v5：轮询重渲染不展开下拉（5s 一次，展开了会反复打断用户）
+    }
+  }
+  if (!activeEnt) { clearEnterpriseCards('暂无企业，请点击「新增企业」'); return; }
+  const requestedEnt = activeEnt;
+  const st = await api('/api/status?enterprise=' + encodeURIComponent(requestedEnt));
+  if (sequence !== renderSequence || requestedEnt !== activeEnt) return;
+  if (st.error || !st.cards) { clearEnterpriseCards('授权状态读取失败：' + (st.error || '响应不完整')); return; }
+  document.getElementById('btnDelEnt').disabled = false;
+  lastCards = st.cards;   // 0917：给「人工补发」的平台可选性判定用（未授权置灰）
+  document.getElementById('mnEnt').textContent = activeEnt;   // 0918 修：该元素旧版从未赋值（悬空）
+  renderStats();
+  renderCards();
+
+  // 0916 用户定：已授权时的绿色横幅撤掉（统计卡已有「已授权 N」，长期挂绿条属重复提示）；
+  // 红条只在真有失效时出现（可操作提示，保留）。
+  const banner = document.getElementById('banner');
+  const badCount = countByCat().bad;
+  if (badCount > 0) {
+    banner.className = 'banner show warn';
+    banner.textContent = '⚠ '+badCount+' 个平台登录态已失效,请点对应卡片「重新授权」手动登录。';
+  } else { banner.className = 'banner'; }
+  syncManualPlats();
+  if (entChanged && typeof renderFeed === 'function') renderFeed();   // 企业切换后进度看板立即换口径，不等下一轮 15s
+}
+
+function countByCat() {
+  const cards = lastCards || {};
+  let authorized = 0, bad = 0, pending = 0, client = 0;
+  for (const [key, c] of Object.entries(cards)) {
+    const expired = isExpiredCard(c);
+    const cat = cardCategory(c, expired);
+    if (cat === 'authorized') authorized++;
+    else if (cat === 'bad') bad++;
+    else if (cat === 'client') client++;
+    else pending++;
+  }
+  return { total: Object.keys(cards).length, authorized, bad, pending, client };
+}
+
+// 统计卡 = 过滤器（0918：点击切换过滤，激活态高亮；原「只读展示」升级为「展示 + 操作」）
+function renderStats() {
+  const n = countByCat();
+  // 图标一律取自 `const I`（Lucide）——以前这里内联裸 path，与别处的图标风格各写各的
+  const defs = [
+    { f:'all',        cls:'violet', num:n.total,      lbl:'接入平台',   ico:I.layoutGrid },
+    { f:'authorized', cls:'green',  num:n.authorized, lbl:'已授权',     ico:I.check },
+    { f:'pending',    cls:'amber',  num:n.pending,    lbl:'待授权',     ico:I.logIn },
+    { f:'bad',        cls:'red',    num:n.bad,        lbl:'登录态异常', ico:I.alertTriangle },
+    // 1028：登录态在客户机上的平台。公司机只读展示，不计入「异常」，也不给授权/检测/收回按钮。
+    { f:'client',     cls:'blue',   num:n.client,     lbl:'客户机承接', ico:I.radioTower }
+  ];
+  document.getElementById('stats').innerHTML = defs.map(d => `
+    <div class="stat ${d.cls} clickable${cardFilter === d.f ? ' on' : ''}" data-f="${d.f}" role="button" tabindex="0" title="点击${cardFilter === d.f ? '取消过滤' : '只看「' + d.lbl + '」'}">
+      <div class="s-ico">${d.ico}</div>
+      <div><div class="s-num">${d.num}</div><div class="s-lbl">${d.lbl}</div></div>
+    </div>`).join('');
+  document.querySelectorAll('#stats .stat').forEach(el => {
+    const go = () => setFilter(el.dataset.f === cardFilter && el.dataset.f !== 'all' ? 'all' : el.dataset.f);
+    el.addEventListener('click', go);
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+  });
+  // 0918 v2 过滤显式化：激活过滤时 grid 上方常驻 chip（点它=all），不只靠统计卡高亮——统计卡一滚出视野就不知道在过滤了
+  const fc = document.getElementById('filterChip');
+  const curDef = defs.find(d => d.f === cardFilter);
+  fc.hidden = !curDef || cardFilter === 'all';
+  if (curDef && cardFilter !== 'all') document.getElementById('filterChipLbl').textContent = curDef.lbl;
+}
+
+function renderCards() {
+  const cards = lastCards || {};
+  const grid = document.getElementById('cards');
+  grid.innerHTML = '';
+  let shown = 0;
+  const entries = Object.entries(cards).map(([key, c]) => {
+    // 0915 收紧「登录态失效」判据：只有探测到登录态 Cookie/会话级登录态（expiry.kind=cookie|session）才算失效。
+    // 探测未跑到/失败（kind=unknown）按「未授权」显示：宁缺勿造，不凭猜判定失效。
+    const expired = isExpiredCard(c);
+    return [key, c, expired, cardCategory(c, expired)];
+  });
+  // 异常优先（可选，默认关）：bad → pending → authorized，类内保持服务端原顺序（稳定，不跳）
+  if (badFirst) {
+    const rank = { bad: 0, pending: 1, authorized: 2 };
+    entries.sort((a, b) => rank[a[3]] - rank[b[3]]);
+  }
+  for (const [key, c, expired, cat] of entries) {
+    const pf = PLATFORMS.find(x=>x.id===key) || {name:c.label, icon:'/icons/'+key+'.ico', publish:false};
+    // 过滤 + 搜索（只影响展示）
+    if (cardFilter !== 'all' && cat !== cardFilter) continue;
+    if (cardSearchTxt && !(pf.name.toLowerCase().includes(cardSearchTxt) || key.toLowerCase().includes(cardSearchTxt))) continue;
+    shown++;
+    let meta = statusMeta(c.status, c.ageDays);
+    if (expired) meta = {color:'red', txt:'登录态失效'};
+    const isClient = !!c.client;
+    if (isClient) meta = {color:'blue', txt:'客户机承接'};
+    let countdownHtml = '';
+    if (c.inflight && c.inflight.status==='authorizing' && c.inflight.left) countdownHtml = ` · <span class="countdown">剩余${c.inflight.left}s</span>`;
+    let expiryHtml = '', daysChip = '', lifeBar = '';   // 1112 优化：寿命条默认不渲染（1109 后卡片不再显示具体天数，空轨无信息量）
+    // 0914 重做「预计到期」：数字来自后端读到的登录态 Cookie 真实到期时间（expiry 对象），
+    // 不再是「上次检测时间 + 预估天数」。计算规则见 auth-manager/session-expiry.js 文件头；
+    // 卡片只给日期不带口径后缀（0914/0915 用户定），口径细则全在悬浮提示里。
+    if (isClient) { expiryHtml = ''; daysChip = ''; }
+    else if (c.expiry && c.expiry.kind === 'no-credential') {
+      expiryHtml = `<span class="expiry over">未读到登录凭证 Cookie（请重新授权）</span>`;
+    } else if (c.status==='authorized') {
+      // 1109 用户定 A：卡片不再显示「预计到期日期」——那是推算值（min(Cookie 声明到期, 最近检测+7 天)），
+      // 检测久没做就会把天天在用的号显示成红「已到期」（顺企 11-06 卡就是这形态）。
+      // 改成证据式：给「最近确认可用」的时刻；超过 24h 没检测标「待复核」（琥珀），点卡片上「检测」现场核验。
+      // Cookie 的平台声明到期仍保留在悬浮提示里，信息不丢。
+      const ex = c.expiry || {};
+      const staleMin = (typeof ex.probeStaleMin === 'number' && ex.probeStaleMin >= 1) ? ex.probeStaleMin : null;
+      const tip = [];
+      if (ex.kind==='cookie' && ex.at) tip.push(`平台 Cookie 声明到期 ${fmtDate(ex.at)}（约 ${Math.max(0, Math.round((ex.at-Date.now())/86400000))} 天后）——声明值，不是保证`);
+      if (ex.kind==='estimate' && ex.practicalDays) tip.push(`读不到 Cookie，按「会话建立 + 平台上限 ${ex.practicalDays} 天」估算`);
+      if (ex.resetByCheck) tip.push(`${fmtDateTime(ex.verifiedAt)} 检测确认登录态还在 → 到期回满 ${ex.resetDays} 天，之后真实倒扣`);
+      if (ex.longTerm && ex.declaredAt) tip.push(`平台声明到期 ${fmtDate(ex.declaredAt)}——长效登录态，卡片不写远期日期`);
+      if (ex.verifiedAt) tip.push(`最近检测确认可用 ${fmtDateTime(ex.verifiedAt)}`);
+      if (staleMin !== null) tip.push(`到期日读数已 ${staleMin} 分钟没更新（探测连续失败 ${ex.probeAttempts || '?'} 次）`);
+      tip.push('风控（异地/多设备/高频）可能让登录态提前失效，发布前会实测');
+      const tipAttr = ` title="${String(tip.join(' · ')).replace(/["<>]/g,'')}"`;
+      const ver = ex.verifiedAt;
+      const hours = ver ? (Date.now() - ver) / 3600000 : null;
+      if (ex.kind==='session') {
+        expiryHtml = `<span class="expiry"${tipAttr}>会话级登录态（关闭浏览器实例即失效）</span>`;
+      } else if (ver && hours < 24) {
+        expiryHtml = `<span class="expiry ok"${tipAttr}>可用 · 最近确认 ${fmtDateTime(ver)}</span>`;
+        // 1109：胶囊不再重复「检测时间/待复核」——上一行已写「最后检测 N 小时前」，重复只会挤版面
+      } else {
+        const why = ver ? `已 ${Math.floor(hours / 24)} 天未检测` : '还没做过检测';
+        expiryHtml = `<span class="expiry soon"${tipAttr}>待复核 · ${why}（点「检测」刷新）</span>`;
+      }
+      if (staleMin !== null) {
+        expiryHtml = `<span class="expiry soon" title="到期日探测连续失败 ${ex.probeAttempts || '?'} 次，最近一次成功读数是 ${staleMin} 分钟前">读数 ${staleMin} 分钟未更新</span> ` + expiryHtml;
+      }
+    }
+    // authorizing/checking 不拼 err（0910 修：旧 err 残留拼接观感问题，runAuth 启动时后端已清 err）
+    const noCred = !!(c.expiry && c.expiry.kind === 'no-credential');
+    const showErr = !isClient && c.err && (c.status==='failed'||c.status==='cancelled'||expired||noCred);
+    const errText = showErr ? mnEsc(String(c.err||'').replace(/^登录态已失效[，,]?\s*/, '')) : '';
+    const canPub = pf.publish !== false;
+    const pending = c.status==='authorizing' || c.status==='checking';
+    const pillCls = expired ? 'red' : (meta.color || 'gray');
+    const statusPill = `<span class="status-pill ${pillCls}${pending?' pulse':''}">${meta.txt}</span>`;
+    const statusLineCls = c.status==='authorized' ? 'ok' : ((expired || c.status==='failed') ? 'bad' : (pending ? 'pending' : ''));
+    // 0915 修「骨架每张一致」：状态行对所有状态恒定渲染（已授权→到期；其余→错误详情或胶囊文案），
+    // 行数与按钮位置完全一致，不再出现卡片间高度漂移。
+    // 1028：零凭证卡统一一句中性说明，不再沿用旧状态里「页面像已登录…」的历史文案。
+    // 1028：客户机承接的卡只说明“由谁维护”，不显示本机到期/失效（本机根本没有那份会话）。
+    const infoLine = isClient
+      ? '由客户机 ' + mnEsc(c.client.machine) + ' 承接（本机不检测、不授权）'
+      : (c.status==='authorized' ? expiryHtml
+        : (noCred ? '未读到登录凭证 Cookie（尚未登录）' : (errText || meta.txt)));
+    const infoCls = isClient ? '' : (c.status==='authorized' ? '' : statusLineCls);
+    // 取消授权（0914）：只在「本机确有登录态可收回」的卡上出现（已授权/授权失败/登录态失效）——
+    // 「从未授权、只是检测过」的卡没有东西可收回。红底+title+二次确认三重表达不可逆。
+    const revokeIcon = !isClient && (c.status==='authorized' || c.status==='failed' || expired)
+      ? `<button class="icon-btn" data-act="revoke" data-p="${key}" title="取消授权：删除本机保存的该平台登录态（不可逆，之后需重新扫码/登录）">${I.x}</button>`
+      : '';
+    // 1117「窗口」：不经会话弹出该企业×平台的专属浏览器（服务端 spawn open-platform.js：在跑则复用置前，
+    // 没跑则新实例落平台首页）。只看不授权；客户机承接的卡不显示——实例在那边，本机弹了是空窗。
+    const windowIcon = !isClient
+      ? `<button class="icon-btn" data-act="window" data-p="${key}" title="弹出该平台专属浏览器窗口（实例在跑则复用并置前；直接落内容管理/草稿箱页，只看不授权）">${I.externalLink}</button>`
+      : '';
+    // 0915：图标跟按钮文案走、不跟状态走——「授权」用钥匙，「重新授权」用 ↻。
+    const authBtn = isClient ? '<button class="full" disabled>由客户机维护</button>' : c.status==='authorized'
+      ? `<button class="primary" data-act="auth" data-p="${key}">${I.refresh}重新授权</button><button class="sky" data-act="check" data-p="${key}">${I.search}检测</button>`
+      : c.status==='authorizing'||c.status==='checking'
+      ? `<button class="danger" data-act="cancel" data-p="${key}">${I.ban}取消</button><button disabled>处理中…</button>`
+      : `<button class="primary" data-act="auth" data-p="${key}">${expired?I.refresh:I.key}${expired?'重新授权':'授权'}</button><button class="sky" data-act="check" data-p="${key}">${I.search}检测</button>`;
+    // 0917：卡片无「发文」按钮（发文入口只有人工补发节 + index.js CLI）；
+    // 头部只挂例外标签：「仅授权」=无发布能力；「仅存草稿」=不支持直发。原「可直发」标签已去（默认状态无信息量）。
+    const pubTag = !canPub ? '<span class="tag authonly">仅授权</span>'
+      : (PUBLISH_READY.includes(key) ? '' : '<span class="tag authonly">仅存草稿</span>');
+    const div = document.createElement('div');
+    div.className = 'card' + (!isClient && !expired && c.status==='authorized'?' authorized':'')
+      + (!isClient && (expired||c.status==='failed')?' warn':'') + (!isClient && pending?' pending':'') + (isClient?' client':'');
+    div.dataset.cat = cat;
+    div.innerHTML = `
+      <div class="card-head"><img class="icon" src="${pf.icon}" alt="${pf.name}" onerror="this.onerror=null;this.style.visibility='hidden'"><div class="card-id"><span class="card-title" title="${pf.name}">${pf.name}</span><span class="card-tags">${pubTag}</span></div>${statusPill}${windowIcon}${revokeIcon}</div>
+      <div class="card-status${infoCls ? ' ' + infoCls : ''}">${infoLine}${daysChip}</div>${lifeBar}
+      <div class="card-meta">${isClient ? '登录态由客户机 ' + mnEsc(c.client.machine) + ' 维护，本机不检测' : '最后检测 ' + fmtAgo(c.lastCheck)}${isClient ? '' : countdownHtml}</div>
+      <div class="card-actions">${authBtn}</div>`;
+    grid.appendChild(div);
+  }
+  if (!shown) {
+    grid.innerHTML = '<div class="grid-empty">— 当前过滤条件下没有平台卡片 —</div>';
+  }
+  grid.querySelectorAll('button[data-act]').forEach(b => b.addEventListener('click', () => onCardAction(b.dataset.act, b.dataset.p)));
+}
+async function onCardAction(act, platform) {
+  if (act === 'auth') await auth(platform);
+  else if (act === 'check') await check(platform);
+  else if (act === 'cancel') await cancel(platform);
+  else if (act === 'revoke') await revoke(platform);
+  else if (act === 'window') await openWindow(platform);
+}
+
+// 1117：「窗口」按钮＝不经会话看专属浏览器的正路（服务端 /api/window spawn open-platform.js，复用/置前/归位都在它里）。
+// 1119：ent 可显式传入（发布进度行用 run.ent，不能跟着上方下拉走）；不传＝卡片上的当前企业。
+async function openWindow(platform, ent) {
+  const e = ent || activeEnt;
+  if (!e) { toast('请先选择企业', 'err'); return; }
+  toast('正在弹出 ' + e + ' × ' + platName(platform) + ' 的后台（内容管理页）…', 'info');
+  const r = await api('/api/window', { method: 'POST', body: { enterprise: e, platform } });
+  toast(r && r.ok ? '窗口已弹出（落在内容管理/草稿箱页，在跑的实例会自动置前）' : '弹窗失败：' + ((r && r.error) || '未知'), r && r.ok ? 'ok' : 'err');
+}
+
+// 0916 头部能力清单：数量与名单都从 PLATFORMS / PUBLISH_READY 现算（接新平台自动跟进）。
+// 括号注意事项（顺企两栏目、仅直发平台）挂悬浮提示，不占版面。
+const PLAT_NOTES = {
+  // 0916：网易号旧提醒已证伪（凭证是约 365 天的 P_INFO，关实例再拉起照样登录），不再写提醒。
+  shunqi:   { note:'产品 / 新闻两个栏目' },
+  weixin:   { note:'仅存草稿,群发需人工' },
+  weibo:    { note:'无网页草稿箱,仅直发', directOnly:true },
+  kuaishou: { note:'无网页草稿箱,仅直发', directOnly:true },
+  douyin:   { note:'无网页草稿箱,仅直发', directOnly:true }
+};
+const noteOf = (id) => (PLAT_NOTES[id] || {}).note || '';
+function renderCapLine() {
+  const groups = [
+    ['pub',   '支持直发', PLATFORMS.filter(p => PUBLISH_READY.includes(p.id))],
+    ['draft', '仅存草稿', PLATFORMS.filter(p => !PUBLISH_READY.includes(p.id))]
+  ];
+  // 1112 优化：长名字列表改成悬停 tooltip，版面只留紧凑数字胶囊
+  document.getElementById('capLine').innerHTML = groups.filter(g => g[2].length).map(([cls, label, list]) => {
+    const tip = label + ' ' + list.length + '：' + list.map(p => p.name + (noteOf(p.id) ? '（' + noteOf(p.id) + '）' : '')).join('；');
+    return `<span class="cap ${cls}" title="${mnEsc(tip)}">${label} <b>${list.length}</b></span>`;
+  }).join('') + `<span class="cap-sep"></span><span class="cap" style="cursor:default;border-color:var(--border2);color:var(--muted);background:var(--soft)">共接入 ${PLATFORMS.length} 个平台</span>`;
+}
+// 0917 用户定（页面重构）：本页做「授权 + 进度 + 人工补发」三件事；1117 起卡片多一个只读的「窗口」按钮（弹专属浏览器，不执行发布）。
+// 原「生成素材包」「批量提交」已删：生成侧只装配素材不调 LLM，发布侧是与 CLI 重复的第二套执行器（0910 审计 H2/H5）。
+
+// ===== 0917 人工补发（上传文档 → 选平台 → 提交）=====
+// 执行不在这里：前端只把（正文 + 平台 + 模式）POST 给 /api/manual/submit，由服务端 spawn 唯一发布引擎 index.js。
+// 本段只做：平台可用性提示（未授权/仅直发）、文件读取（.docx 走 base64 交 Python 抽取）、结果回显。**别在这里写任何发布逻辑**。
+const mnDirectOnly = (id) => !!(PLAT_NOTES[id] || {}).directOnly;
+const mnMode = () => (document.querySelector('input[name="mnMode"]:checked') || {}).value || 'draft';
+const mnImgMode = () => (document.querySelector('input[name="mnImgMode"]:checked') || {}).value || 'once';
+let mnFile = null;
+let mnImgFiles = [];        // 最多 4 张（元素 {f,url}）：第 1 张作封面，其余作正文图；卡片上可单张移除
+const MN_IMG_MAX = 4;
+function buildManualPlats() {
+  // 列全部有发布能力的平台（publish!==false）；不在 PUBLISH_READY 里的（公众号）标「草稿」后缀，
+  // 因为它的适配器只会落草稿——如实标出来，别让人以为能群发。
+  // 0918 用户反馈：平台名旁边要带**对应的小图标**（与授权卡片同一个图标源 `p.icon`）。
+  // `onerror` 里把图去掉而不是留个破图占位——图标缺失时名字照样读得全。
+  document.getElementById('mnPlats').innerHTML = PLATFORMS.filter((p) => p.publish !== false).map((p) => `
+    <label data-p="${p.id}">
+      <span class="mp-dot"></span>
+      <input type="checkbox" value="${p.id}">
+      <img class="mp-ico" src="${p.icon}" alt="" onerror="this.remove()">
+      <span class="mp-n">${p.name}</span>
+      ${PUBLISH_READY.includes(p.id) ? '' : '<span class="mp-s">草稿</span>'}
+    </label>`).join('');
+  document.getElementById('mnPlats').addEventListener('change', (e) => {
+    const lab = e.target.closest('label');
+    if (lab) lab.classList.toggle('on', e.target.checked);
+  });
+}
+/** 按「当前企业授权状态 + 存草稿/正式发布」刷新每个平台的可选性；**保留用户已勾选** */
+function syncManualPlats() {
+  const draft = mnMode() === 'draft';
+  const cards = lastCards || {};
+  let noAuth = 0, directNow = 0, clientNow = 0;
+  document.querySelectorAll('#mnPlats label').forEach((lab) => {
+    const id = lab.dataset.p;
+    const name = (PLATFORMS.find((p) => p.id === id) || {}).name || id;
+    const cli = cards[id] && cards[id].client;
+    const auth = !cli && !!(cards[id] && cards[id].status === 'authorized');
+    const isDirect = mnDirectOnly(id);
+    // ⚠ 计数互斥（0917 实测：11+3 让人以为置灰 14 个，实际 12 个）——「仅直发」只统计已授权的那些。
+    if (cli) clientNow++;
+    else if (!auth) noAuth++;
+    else if (draft && isDirect) directNow++;
+    const blocked = !auth || (draft && isDirect);
+    lab.classList.toggle('off', blocked);
+    const cb = lab.querySelector('input');
+    cb.disabled = blocked;
+    if (blocked) { cb.checked = false; lab.classList.remove('on'); }
+    lab.title = cli ? (name + '：由客户机 ' + cards[id].client.machine + ' 承接，公司机不发布')
+      : !auth ? (name + '：当前企业未授权（先去上面那张卡授权）')
+      : (draft && isDirect ? (name + '：该平台仅支持直发，勾「存草稿」时不可选——切「正式发布」即可') : name);
+  });
+  const notes = [];
+  if (noAuth) notes.push('灰色 ' + noAuth + ' 个＝当前企业未授权');
+  if (clientNow) notes.push(clientNow + ' 个由客户机承接（本机不可发布）');
+  if (directNow) notes.push(directNow + ' 个仅直发平台切「正式发布」才可选');
+  document.getElementById('mnPlatNote').textContent = notes.length ? '（' + notes.join('；') + '）' : '';
+  document.getElementById('mnModeNote').textContent = draft
+    ? '存草稿：入库不公开（公众号永远只落草稿，群发需人工）'
+    : '正式发布：勾选的平台立即对外公开（公众号仍只落草稿）';
+}
+function mnPick(file) {
+  const ext = file ? (((file.name || '').match(/\.[^.]+$/) || [''])[0] || '').toLowerCase() : '';
+  if (file && !/^\.(md|markdown|txt|html|htm|docx)$/.test(ext)) {
+    toast('正文只支持 .md / .txt / .html / .docx（收到「' + (ext || '无扩展名') + '」）', 'err', 6000);
+    file = null;
+  } else if (file && file.size > 8 * 1024 * 1024) {
+    toast('文档超过 8 MB，请先精简，或改传 .md / .txt', 'err', 6000);
+    file = null;
+  }
+  if (!file) { const inp = document.getElementById('mnFile'); if (inp) inp.value = ''; }
+  mnFile = file || null;
+  const drop = document.getElementById('mnDrop');
+  if (!mnFile) {
+    document.getElementById('mnDropTitle').textContent = '选择或拖入文档';
+    document.getElementById('mnDropSub').style.display = '';
+    drop.classList.remove('picked');
+    return;
+  }
+  document.getElementById('mnDropTitle').textContent = mnFile.name + '（' + Math.max(1, Math.round(mnFile.size / 1024)) + ' KB）';
+  document.getElementById('mnDropSub').style.display = 'none';
+  drop.classList.add('picked');
+  document.getElementById('mnStatus').textContent = '';
+  // ⚠ 不拿文件名当标题：服务端会优先取文档里第一个标题（比文件名准），留空即走那条兜底
+}
+function mnImgKey(f) { return f.name + '|' + f.size + '|' + f.lastModified; }
+// 1112：全页只留一套 HTML 转义（旧 mnEsc 不处理 null、dlEsc 另写一份）；并补 URL 协议白名单，
+// 实体转义拦不住 href="javascript:..."。后端 sanitizeHtml() 早有这一层，前端补齐。
+function mnEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function safeUrl(u) { const s = String(u == null ? '' : u).trim(); return /^https?:\/\//i.test(s) ? s : ''; }
+function safeCls(s) { return /^[a-z][a-z0-9-]*$/.test(String(s || '')) ? String(s) : ''; }
+function mnRenderImgs(warnText) {
+  const el = document.getElementById('mnImgList');
+  const grid = document.getElementById('mnImgGrid');
+  const has = mnImgFiles.length > 0;
+  document.getElementById('mnImgPick').classList.toggle('picked', has);
+  document.getElementById('mnImgPickText').textContent = has ? '继续添加' : '选择图片';
+  document.getElementById('mnImgCount').textContent = has ? '已选 ' + mnImgFiles.length + '/' + MN_IMG_MAX : '';
+  document.getElementById('mnImgModeWrap').hidden = !has;
+  document.getElementById('mnImgClear').hidden = !has;
+  grid.hidden = !has;
+  // 每张一个卡片：缩略图 + 序号徽标（第 1 张=封面）+ 文件名/大小 + 右上 ✕ 可单独移除
+  grid.innerHTML = mnImgFiles.map((it, i) =>
+    '<div class="m-imgcard">' +
+      '<img src="' + it.url + '" alt="">' +
+      (i === 0 ? '<span class="m-imgbadge">封面</span>' : '<span class="m-imgbadge idx">' + (i + 1) + '</span>') +
+      '<button type="button" class="m-imgrm" data-i="' + i + '" title="移除这张图">' + I.x + '</button>' +
+      '<div class="m-imgmeta"><b title="' + mnEsc(it.f.name) + '">' + mnEsc(it.f.name) + '</b>' + Math.max(1, Math.round(it.f.size / 1024)) + 'KB</div>' +
+    '</div>').join('');
+  if (!has) { el.hidden = false; el.className = 'm-note'; el.textContent = '未选——将由企业图库自动挑封面 1 张 + 正文 3 张'; return; }
+  el.hidden = !warnText;   // 选了图之后这行只用来报警告（忽略/超限/重复），没警告就不占位
+  el.className = 'm-note' + (warnText ? ' warn' : '');
+  el.textContent = warnText || '';
+}
+function mnPickImgs(list) {
+  const all = Array.from(list || []);
+  const valid = all.filter((f) => /^image\/(png|jpeg|webp)$/i.test(f.type));
+  const bad = all.length - valid.length;
+  // 追加语义：上次选的还留着（可在卡片上单张删），重复选同一张不重复计入
+  let dup = 0, over = 0;
+  for (const f of valid) {
+    if (mnImgFiles.some((it) => mnImgKey(it.f) === mnImgKey(f))) { dup++; continue; }
+    if (mnImgFiles.length >= MN_IMG_MAX) { over++; continue; }
+    mnImgFiles.push({ f, url: URL.createObjectURL(f) });
+  }
+  const warns = [];
+  if (bad) warns.push('已忽略 ' + bad + ' 个非图片文件');
+  if (dup) warns.push('已跳过 ' + dup + ' 张重复图片');
+  if (over) warns.push('超出 ' + MN_IMG_MAX + ' 张的部分已忽略');
+  mnRenderImgs(warns.join('；'));
+}
+// 1028：上传前在浏览器侧缩图（长边 1920 / JPEG 0.88），与 server 的 shrink_image.py 同口径。
+// 不缩的话 4 张手机原图 base64 很容易越过服务端 24 MB 上限，用户只看到 fetch failed。
+async function mnCompressImage(file) {
+  if (!/^image\/(jpeg|png|webp)$/i.test(file.type)) return file;
+  if (file.size <= 1.2 * 1024 * 1024) return file;
+  try {
+    if (typeof createImageBitmap !== 'function') return file;
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, 1920 / Math.max(bmp.width, bmp.height));
+    const w = Math.max(1, Math.round(bmp.width * scale));
+    const h = Math.max(1, Math.round(bmp.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(bmp, 0, 0, w, h);
+    if (bmp.close) bmp.close();
+    const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.88));
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg', lastModified: Date.now() });
+  } catch (_) { return file; }
+}
+
+async function mnSubmit() {
+  const btn = document.getElementById('mnSubmit');
+  const st = document.getElementById('mnStatus');
+  const plats = [...document.querySelectorAll('#mnPlats input:checked')].map((c) => c.value);
+  if (!mnFile) { toast('请先选择要补发的文档', 'err'); return; }
+  if (!plats.length) { toast('请至少勾一个平台', 'err'); return; }
+  const draft = mnMode() === 'draft';
+  // 1028：正式发布是不可逆的对外动作（公众号仍是草稿），提交前把平台清单摊开确认；草稿不拦。
+  if (!draft) {
+    const names = plats.map((p) => ((PLATFORMS.find((x) => x.id === p) || {}).name) || p).join('、');
+    if (!(await uiConfirm('确认正式发布？即将发布到 ' + plats.length + ' 个平台：' + names + '。发布后对外公开。'))) return;
+  }
+  btn.disabled = true;
+  st.className = 'm-note';
+  st.textContent = '读取文件并提交…';
+  try {
+    const ext = ((mnFile.name.match(/\.[^.]+$/) || [''])[0] || '').toLowerCase();
+    const payload = {
+      enterprise: activeEnt, filename: mnFile.name, platforms: plats, draft,
+      title: document.getElementById('mnTitle').value.trim(),
+      summary: document.getElementById('mnSummary').value.trim()
+    };
+    const readB64 = (f) => new Promise((res, rej) => {
+      const rd = new FileReader();
+      rd.onload = () => res(String(rd.result).split(',')[1] || '');
+      rd.onerror = () => rej(new Error('文件读取失败：' + f.name));
+      rd.readAsDataURL(f);
+    });
+    if (ext === '.docx') {
+      // 浏览器读不了 docx 正文，只能原样上传（base64）交服务端的 python-docx 抽取
+      payload.fileBase64 = await readB64(mnFile);
+    } else {
+      payload.text = await mnFile.text();
+    }
+    if (mnImgFiles.length) {
+      // 配图也走 base64（服务端按所选模式落盘：入库 配图N / 存 _一次性/）；先压再传，别让 24 MB 上限卡在浏览器层
+      payload.imgMode = mnImgMode();
+      payload.images = [];
+      let imgB64 = 0;
+      for (const it of mnImgFiles) {
+        const up = await mnCompressImage(it.f);
+        const b64 = await readB64(up);
+        imgB64 += b64.length;
+        payload.images.push({ name: up.name || it.f.name, dataBase64: b64 });
+      }
+      // base64 只是传输编码；给文档/JSON 留余量，超过 12 MB 就在前端说清楚（服务端上限 24 MB）
+      if (imgB64 > 12 * 1024 * 1024) {
+        st.className = 'm-note warn';
+        st.textContent = '配图合计过大（已压缩到 ' + Math.round(imgB64 / 1024 / 1024) + ' MB base64），请减少张数或换更小的图';
+        toast('配图过大，未提交', 'err', 6000);
+        return;
+      }
+    }
+    // 服务端 readBody 上限 24 MB；前端再留 1.5 MB 给 JSON 包装/标题摘要，超了就明说，不赌网络层。
+    if (JSON.stringify(payload).length > 22.5 * 1024 * 1024) {
+      st.className = 'm-note warn'; st.textContent = '提交内容过大（>22.5 MB），请减少配图或精简文档';
+      toast('提交内容过大，未提交', 'err', 6000);
+      return;
+    }
+    const r = await api('/api/manual/submit', { method: 'POST', body: payload });
+    if (r.error) { st.className = 'm-note warn'; st.textContent = '提交失败：' + r.error; toast(r.error, 'err', 7000); return; }
+    const warn = [];
+    if ((r.unauthorized || []).length) warn.push(r.unauthorized.map(platName).join('/') + ' 未授权，会记为「需授权」跳过');
+    if (!r.imgCount && !(r.savedImages || []).length) warn.push('企业配图库为空：本篇不带图（小红书等强制配图平台会失败）');
+    const imgNote = (r.savedImages || []).length
+      ? ' · 配图 ' + r.savedImages.length + ' 张' + (r.imgMode === 'library'
+        ? '已入库：' + r.savedImages.map((s) => s.name).join('、')
+        : '（仅本次使用，未入库）')
+      : '';
+    st.className = 'm-note' + (warn.length ? ' warn' : '');
+    st.textContent = '已提交 ' + r.batch + '（' + r.chars + ' 字 · ' + (r.draft ? '存草稿' : '正式发布') + ' · pid ' + r.pid + '）'
+      + imgNote + (warn.length ? ' ⚠ ' + warn.join('；') : ' · 进度见下节看板');
+    toast('已提交发布任务', 'success', 4000);
+    setTimeout(() => renderFeed(), 1500);   // 单次刷新看板（不要调 feedLoop，会多出一条轮询链）
+  } catch (e) {
+    st.className = 'm-note warn';
+    st.textContent = '提交失败：' + e.message;
+  } finally { btn.disabled = false; }
+}
+
+// ===== 0917 发布看板 =====
+// 数据源两处，各管一段（都是只读）：
+//   /api/publish/feed    —— CLI 的发布事件流（批次内逐篇的实时过程）
+//   /api/publish/summary —— progress.json 汇总（唯一断点，长期口径：今日计数与最近失败看这里）
+// 为什么这么分：事件流只留近期（30 天且带体积上限），「今天发了多少、有哪些失败」必须经得起重启与换机。
+function fmtDur(ms) {
+  if (ms === null || ms === undefined || !isFinite(ms)) return '';
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return s + 's';
+  const m = Math.floor(s / 60);
+  if (m < 60) return m + '分' + (s % 60 ? (s % 60) + 's' : '');
+  return Math.floor(m / 60) + '时' + (m % 60) + '分';
+}
+// 条目状态 → 显示（四种状态四套语义：成功/失败/待处理/幂等跳过。跳过绝不能算失败——
+// 重复跑同一批次时绝大多数行都是「跳过已完成」，标红会让看板永远是红的）
+const ITEM_STATUS = {
+  'done':        { cls: 'done',    icon: '✓',  txt: '已完成' },
+  'failed':      { cls: 'failed',  icon: '✕',  txt: '失败' },
+  'retry':       { cls: 'failed',  icon: '↻',  txt: '重试' },
+  'blocked':     { cls: 'blocked', icon: '!',  txt: '待处理' },
+  'needs-login': { cls: 'blocked', icon: '!',  txt: '需授权' },
+  'dryrun-ok':   { cls: 'skipped', icon: '·',  txt: '填表校验' },
+  'running':     { cls: 'running', icon: '⟳',  txt: '发布中' },
+  // 0918：被强杀进程留下的在途条目（无 item-end 回执、且该平台已无活跃发布心跳）。
+  // 与「发布中」分开渲染，文案点明「可能已发出、请核对」——别让看板替用户下错误结论。
+  'interrupted': { cls: 'blocked', icon: '!',  txt: '已中断' },
+  'skipped-done':    { cls: 'skipped', icon: '·', txt: '跳过(已发过)' },
+  'skipped-blocked': { cls: 'skipped', icon: '·', txt: '跳过(已判blocked_重投无益)' },
+  'skipped-unknown': { cls: 'skipped', icon: '·', txt: '跳过(平台未知)' }
+};
+const itemMeta = (st) => ITEM_STATUS[st] || { cls: 'skipped', icon: '·', txt: st || '-' };
+function copyText(t, btn) {
+  const done = () => { if (btn) { const old = btn.textContent; btn.textContent = '已复制'; setTimeout(() => { btn.textContent = old; }, 1200); } };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(t).then(done).catch(() => fallbackCopy(t, done));
+  } else fallbackCopy(t, done);
+}
+function fallbackCopy(t, done) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); done();
+  } catch (e) { toast('复制失败，请手动选择链接', 'err'); }
+}
+// ---------- 1119：平台后台状态（「查状态」按钮；后端＝GET/POST /api/platform-status） ----------
+// 只读：拿到的是平台后台列表（通过/审核中/未通过/草稿 + 阅读量），不改任何后台数据。
+// 缓存键 `企业|平台`；口径与 publish-pipeline/lib/platform-status.js 的 normTitle/matchRow 一致（去空白/标点、截 24 字）。
+let pstatusMeta = {};                  // 企业 → { supported:[], clientScope:{平台:{machine}}, authorized:{平台:bool}, fetchedAt }
+const ppstatusMetaLoading = new Set();
+let pstatusCache = {};                 // `企业|平台` → probe 结果 {ok, rows, error, fetchedAt}
+const pstatusInflight = new Set();      // 正在查询的键（按钮置灰 + 换文案）
+
+function stNormTitle(s) {
+  return String(s == null ? '' : s)
+    .replace(/[\s\u3000]+/g, '')
+    .replace(/[，。！？、；：""''《》【】·,.!?;:"'()<>[\]|/\\\-—_]/g, '')
+    .toLowerCase().slice(0, 24);
+}
+function stMatchRow(rows, title) {
+  const key = stNormTitle(title);
+  if (!key) return null;
+  const hits = (rows || []).filter((r) => {
+    const k = stNormTitle(r && r.title);
+    return k && (k === key || (key.length >= 8 && k.startsWith(key.slice(0, 16))) || (k.length >= 8 && key.startsWith(k.slice(0, 16))));
+  });
+  if (!hits.length) return null;
+  return hits.sort((a, b) => Number(b.time || 0) - Number(a.time || 0))[0];
+}
+const PSTATUS = {
+  published: { cls: 'ok', txt: '已发布' },
+  pending: { cls: 'warn', txt: '审核中' },
+  unpublic: { cls: 'bad', txt: '未公开' },
+  rejected: { cls: 'bad', txt: '未通过' },
+  draft: { cls: 'gray', txt: '草稿' },
+  deleted: { cls: 'gray', txt: '已删除' },
+  unknown: { cls: 'gray', txt: '状态未知' }
+};
+
+// 进页面拉一次「当前企业」的缓存与门禁信息（读本地缓存文件，毫秒级）；5 分钟内不重复拉。
+async function ensureStatusMeta(ent) {
+  if (!ent) return;
+  const m = pstatusMeta[ent];
+  if (m && Date.now() - m.fetchedAt < 5 * 60000) return;
+  if (ppstatusMetaLoading.has(ent)) return;
+  ppstatusMetaLoading.add(ent);
+  try {
+    const r = await api('/api/platform-status?enterprise=' + encodeURIComponent(ent));
+    if (!r || r.error) return;
+    pstatusMeta[ent] = {
+      supported: r.supported || [], clientScope: r.clientScope || {}, authorized: r.authorized || {}, fetchedAt: Date.now()
+    };
+    for (const [pf, res] of Object.entries(r.cache || {})) pstatusCache[ent + '|' + pf] = res;
+  } finally { ppstatusMetaLoading.delete(ent); }
+}
+
+async function queryPlatformStatus(platform, ent) {
+  if (!platform || !ent) return;
+  const key = ent + '|' + platform;
+  if (pstatusInflight.has(key)) return;
+  pstatusInflight.add(key);
+  if (typeof renderFeed === 'function') renderFeed();          // 立刻把按钮换成「查询中…」
+  toast('正在查询 ' + platName(platform) + ' 后台状态（只读列表，约 10-40 秒）…', 'info', 6000);
+  try {
+    const r = await api('/api/platform-status', { method: 'POST', body: { enterprise: ent, platform }, timeoutMs: 180000 });
+    if (r && r.error) {
+      toast(platName(platform) + ' 查询未执行：' + r.error, 'err', 6000);
+    } else if (r && r.result) {
+      pstatusCache[key] = r.result;
+      if (r.ok) toast(platName(platform) + ' 后台已取到 ' + ((r.result.rows || []).length) + ' 条', 'ok');
+      else toast(platName(platform) + ' 查询失败：' + String(r.result.error || '原因未知').slice(0, 100), 'err', 6000);
+    }
+  } finally {
+    pstatusInflight.delete(key);
+    if (typeof renderFeed === 'function') renderFeed();
+  }
+}
+
+function statusCell(it, ent) {
+  const pf = it.platform;
+  if (!pf || !ent) return '';
+  const key = ent + '|' + pf;
+  const meta = pstatusMeta[ent] || null;
+  const cs = meta && meta.clientScope && meta.clientScope[pf];
+  if (cs) {
+    return '<span class="j-pst gray" title="' + mnEsc(ent + '×' + platName(pf) + ' 由客户机 ' + cs.machine + ' 承接；请到那台机器的 9876 查状态（同一地址的发布中心）') + '">客户机承接</span>';
+  }
+  if (pstatusInflight.has(key)) return '<span class="j-pst gray">查询中…</span>';
+  const q = pstatusCache[key];
+  if (q && q.ok) {
+    const hit = stMatchRow(q.rows || [], it.title || '');
+    const at = ' · 查询于 ' + fmtTime(q.fetchedAt);
+    const btn = '<button class="j-qst" data-status-ent="' + mnEsc(ent) + '" data-status-p="' + mnEsc(pf) + '" title="重新查询该平台后台（只读）">↻</button>';
+    if (!hit) {
+      return '<span class="j-pst gray" title="' + mnEsc('该平台后台列表里没有对上这篇（已取 ' + (q.rows || []).length + ' 条）' + at) + '">后台未找到</span>' + btn;
+    }
+    const st = PSTATUS[hit.status] || PSTATUS.unknown;
+    const tip = '后台：' + (hit.statusText || st.txt)
+      + (hit.pv != null ? ' · 阅读 ' + hit.pv : '')
+      + (hit.time ? ' · 平台时间 ' + fmtDateTime(hit.time) : '')
+      + at + (hit.url ? '\n链接 ' + hit.url : '');
+    return '<span class="j-pst ' + st.cls + '" title="' + mnEsc(tip) + '">' + mnEsc(hit.statusText || st.txt) + '</span>' + btn;
+  }
+  if (q && !q.ok) {
+    return '<span class="j-pst bad" title="' + mnEsc(String(q.error || '查询失败') + ' · 查询于 ' + fmtTime(q.fetchedAt)) + '">查询失败</span>'
+      + '<button class="j-qst" data-status-ent="' + mnEsc(ent) + '" data-status-p="' + mnEsc(pf) + '" title="重试查询">↻</button>';
+  }
+  if (meta && meta.authorized && meta.authorized[pf] === false) {
+    return '<span class="j-pst gray" title="登记簿显示该企业×平台未授权；先点卡片「授权」，急用可点「看后台」人工看">未授权</span>';
+  }
+  return '<button class="j-qst" data-status-ent="' + mnEsc(ent) + '" data-status-p="' + mnEsc(pf) + '" title="只读查询 ' + mnEsc(platName(pf)) + ' 后台列表，按标题对这篇的审核/发布状态（不发布、不改稿）">查状态</button>';
+}
+
+function feedItemRow(it, runMode, runEnt) {
+  const m = itemMeta(it.status);
+  // 草稿型平台的 url 是后台编辑页（草稿没有公开链接）——文案如实区分
+  const linkTxt = runMode === 'draft' ? '草稿页' : '打开';
+  // 1028：标题/错误/链接都来自用户文档或平台回执，拼 innerHTML 前必须转义（交付底账早就用 dlEsc，看板这边漏了）。
+  const title = mnEsc(it.title || '(无标题)');
+  const err = it.err ? String(it.err) : '';
+  const url = safeUrl(it.url);
+  return `<div class="job ${m.cls}">
+    <span class="j-ico">${m.icon}</span><span class="j-status">${m.txt}</span>
+    <span class="j-title" title="${mnEsc(it.title || '')}">[${platName(it.platform)}] ${title}</span>
+    ${it.ms ? `<span class="j-ms">${fmtDur(it.ms)}</span>` : ''}
+    <span class="j-time">${it.endedAt ? fmtTime(it.endedAt) : (it.startedAt ? fmtTime(it.startedAt) : '')}</span>
+    ${url ? `<a class="j-url" href="${mnEsc(url)}" target="_blank" rel="noopener" title="${mnEsc(url)}">${linkTxt}</a><span class="j-copy" data-copy="${mnEsc(url)}">复制</span>` : ''}
+    ${runEnt && it.platform ? `<button class="j-win" data-win-ent="${mnEsc(runEnt)}" data-win-p="${mnEsc(it.platform)}" title="打开 ${platName(it.platform)} 的后台内容管理页（看这篇的审核/发布状态）">看后台</button>` : ''}
+    ${statusCell(it, runEnt)}
+    ${err ? `<span class="j-err" title="${mnEsc(err)}">${mnEsc(err.slice(0, 60))}</span>` : ''}
+  </div>`;
+}
+function feedRunCard(run, openIds) {
+  const items = run.items || [];
+  const finished = !!run.finishedAt;
+  const doneN = run.counts ? (run.counts.done || 0) : 0;
+  const failN = run.counts ? (run.counts.failed || 0) : 0;
+  const skipN = run.counts ? (run.counts.other || 0) : 0;
+  const total = run.total || items.length;
+  const pct = total ? Math.min(100, Math.round(((doneN + failN) / total) * 100)) : 0;
+  const modeTxt = run.mode === 'draft' ? '存草稿' : (run.mode === 'publish' ? '正式发布' : '—');
+  const took = run.startedAt ? ((finished ? run.finishedAt : Date.now()) - run.startedAt) : 0;
+  const runId = mnEsc(run.runId || '');
+  const batch = mnEsc(run.batch || run.runId || '');
+  const ent = mnEsc(run.ent || '-');
+  // 未结束的批次默认展开（要看实时进度）；**但「已中断」不算**——它永远等不到 run-end，
+  // 若照 `!finished` 一律展开，每次 3~15 秒轮询重渲染都会把它撑开，用户点 ▲ 收下去马上弹回来
+  // （0921 用户报「我看最近失败时上面那个批次自己展开了」就是这条）。
+  const open = openIds.has(run.runId) || (!finished && !run.stale);
+  const headDot = !finished ? (run.stale ? 'bad' : 'run') : (failN ? 'bad' : 'ok');   // 0918 v2：批次头状态点（进行中蓝／已中断红／有失败红／全成绿）
+  return `<div class="feed-run">
+    <div class="feed-head" data-run="${runId}">
+      <span class="r-dot ${headDot}"></span>
+      <span class="r-name" title="${batch}">${batch}</span>
+      <span class="r-prog">${doneN}/${total}</span>
+      <span class="r-meta">${ent} · ${modeTxt}${skipN ? ' · 跳过 ' + skipN : ''}${failN ? ' · <b style="color:var(--bad)">失败 ' + failN + '</b>' : ''} · ${fmtDur(took)}${finished ? ' · 已结束' : (run.stale ? ' · 已中断' : ' · 进行中')}</span>
+      <span class="j-time">${run.startedAt ? fmtTime(run.startedAt) : ''}</span>
+      <span class="j-time">${open ? '▲' : '▼'}</span>
+    </div>
+    <div class="r-bar"><i style="width:${pct}%"></i></div>
+    <div class="feed-items"${open ? '' : ' hidden'}>${items.length ? items.map((it) => feedItemRow(it, run.mode, run.ent)).join('') : '<div class="empty">— 本批暂无篇目记录 —</div>'}</div>
+  </div>`;
+}
+const feedOpenRuns = new Set();   // 用户手动展开/收起的批次（重渲染时保持）
+let feedSequence = 0;
+async function renderFeed() {
+  const sequence = ++feedSequence;
+  const requestedEnt = activeEnt;
+  const range = document.getElementById('feedRange').value;
+  // 1028：发布进度默认跟上方「当前企业」走；勾「全部企业」才看全量。
+  // 以前这里两个接口都不带 ent，页面写着「当前企业」、数字却是三家客户的合计（实测累计 1218 vs 示例企业A 921）。
+  const allEnt = !!(document.getElementById('feedAllEnt') || {}).checked;
+  const scoped = !allEnt && !!requestedEnt;
+  const entQ = scoped ? '&ent=' + encodeURIComponent(requestedEnt) : '';
+  const since = range === 'today' ? new Date().setHours(0, 0, 0, 0) : Date.now() - 7 * 86400000;
+  const [f, s] = await Promise.all([
+    api('/api/publish/feed?since=' + since + '&limit=400' + entQ),
+    api('/api/publish/summary?days=7' + entQ)
+  ]);
+  if (sequence !== feedSequence || requestedEnt !== activeEnt || range !== document.getElementById('feedRange').value ||
+      allEnt !== !!document.getElementById('feedAllEnt').checked) return false;
+  if (f.error || s.error) { document.getElementById('feedUpdated').textContent = '读取失败：' + (f.error || s.error); return false; }
+  // 1119：当前企业口径下先把「平台后台状态」缓存与门禁信息拉一次（服务端读本地缓存文件，毫秒级）；
+  // 「全部企业」不预拉——那会把每个企业的缓存都拽进来，点「查状态」时再按行查询。
+  if (scoped) await ensureStatusMeta(requestedEnt);
+  if (sequence !== feedSequence || requestedEnt !== activeEnt || range !== document.getElementById('feedRange').value ||
+      allEnt !== !!document.getElementById('feedAllEnt').checked) return false;
+  const liveRaw = f.live || { locks: [], publishing: [] };
+  const live = {
+    locks: (liveRaw.locks || []).filter((x) => !scoped || x.ent === requestedEnt),
+    publishing: (liveRaw.publishing || []).filter((x) => !scoped || x.ent === requestedEnt)
+  };
+  const runs = f.runs || [];
+
+  // 顶部统计：今日已发 / 今日失败 / 今日待处理 / 正在发。
+  // ⚠ 没有「排队中」——排队是进程内等待，文件层看不到，显示出来是编的数字；占用情况走下面的实时条。
+  const t = s.today || { done: 0, failed: 0, blocked: 0 };
+  // 0918：「正在发」只数 state=publishing 的心跳——保活（watch）与残留（residue）都不算在发，
+  // 否则用户看到的就是"明细已结束、上面还在说正在发布"。
+  const pubs = (live.publishing || []);
+  const busyList = pubs.filter((x) => (x.state || 'publishing') === 'publishing');
+  const busyN = busyList.length;
+  const busyNames = busyList.map((x) => platName(x.platform)).slice(0, 3).join('/');
+  // 图标同样一律走 `const I`（Lucide）——「正在发」用 rotate（发布时间轴上在转动的意象）
+  document.getElementById('feedStats').innerHTML = `
+    <div class="stat green"><div class="s-ico">${I.send}</div><div><div class="s-num">${t.done || 0}</div><div class="s-lbl">今日已发</div></div></div>
+    <div class="stat red"><div class="s-ico">${I.x}</div><div><div class="s-num">${t.failed || 0}</div><div class="s-lbl">今日失败</div></div></div>
+    <div class="stat amber"><div class="s-ico">${I.alertTriangle}</div><div><div class="s-num">${t.blocked || 0}</div><div class="s-lbl">今日待处理</div></div></div>
+    <div class="stat violet"><div class="s-ico">${I.rotate}</div><div><div class="s-num">${busyN}</div><div class="s-lbl">正在发${busyNames ? '：' + busyNames : ''}</div></div></div>`;
+
+  // 实时条：三态分明（0918 用户报「明细已结束、上面还显示正在发布 11 分钟」的修法）——
+  //   ① 正在发布（紫色，state=publishing）② 窗口保活（紫色偏 vio，open-platform 打开页面时写的）
+  //   ③ 疑似残留（琥珀，心跳过期或事件流已证明该平台最后一篇发完了）。只有 ① 才算"正在发"。
+  const liveBox = document.getElementById('feedLive');
+  const pubSet = new Set(busyList.map((x) => x.ent + '|' + x.platform));
+  const rows = [];
+  for (const p of pubs) {
+    const st = p.state || 'publishing';
+    const who = `${mnEsc(p.ent || '?')} / ${platName(p.platform)}`;
+    if (st === 'publishing') {
+      rows.push(`<div class="live busy"><span class="l-dot"></span><span class="l-txt">正在发布 · ${who}</span>${p.since ? '<span class="l-time">已 ' + fmtDur(Date.now() - p.since) + '</span>' : ''}</div>`);
+    } else if (st === 'watch') {
+      rows.push(`<div class="live watch"><span class="l-dot"></span><span class="l-txt">窗口保活 · ${who} —— 有人正在查看该平台页面（不是在发布）</span>${p.ageMs ? '<span class="l-time">' + fmtDur(p.ageMs) + '前</span>' : ''}</div>`);
+    } else {
+      rows.push(`<div class="live stuck"><span class="l-dot"></span><span class="l-txt">疑似残留心跳 · ${who} —— ${mnEsc(p.note || '心跳已停止更新')}（约 15 分钟后自动消失）</span>${p.ageMs ? '<span class="l-time">' + fmtDur(p.ageMs) + '前</span>' : ''}</div>`);
+    }
+  }
+  for (const l of (live.locks || [])) {
+    if (pubSet.has(l.ent + '|' + l.platform)) continue;   // 已在上面显示
+    const who = `${mnEsc(l.ent || '?')} / ${platName(l.platform)} · 持有者 ${mnEsc(l.source || '?')}${l.pid ? '(pid ' + l.pid + ')' : ''}${l.title ? ' · ' + mnEsc(String(l.title).slice(0, 30)) : ''}`;
+    rows.push(`<div class="live stuck"><span class="l-dot"></span><span class="l-txt">占用中 · ${who}（无发布心跳，可能刚起或卡住）</span></div>`);
+  }
+  liveBox.innerHTML = rows.join('');
+
+  // 批次列表（新→旧）
+  const box = document.getElementById('jobs');
+  box.innerHTML = runs.length ? runs.map((r) => feedRunCard(r, feedOpenRuns)).join('')
+    : '<div class="empty">— 暂无发布批次（下次跑 index.js 时会实时出现） —</div>';
+  // 0918 用户反馈「只显示 2 个还不全」：给出真实总数并说明可滚动——看不到的批次是"被可视区截住"，
+  // 不是"没有"；滚动条加粗到 10px 且不透明（原来 8px 半透明拇指在暗色下几乎看不见）。
+  document.getElementById('feedCount').textContent = runs.length
+    ? `共 ${runs.length} 个批次（${range === 'today' ? '今天' : '近 7 天'}，框内可滚动）` : '';
+  box.querySelectorAll('.feed-head').forEach((h) => h.addEventListener('click', () => {
+    const id = h.dataset.run;
+    const items = h.parentElement.querySelector('.feed-items');
+    const hidden = items.hasAttribute('hidden');
+    if (hidden) { items.removeAttribute('hidden'); feedOpenRuns.add(id); } else { items.setAttribute('hidden', ''); feedOpenRuns.delete(id); }
+  }));
+  box.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => copyText(b.dataset.copy, b)));
+  // 1119：「查状态」按行上的企业查（与「看后台」同口径，不跟上方下拉走）；查询完 renderFeed 会把胶囊换上
+  box.querySelectorAll('[data-status-ent]').forEach((b) => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    queryPlatformStatus(b.dataset.statusP, b.dataset.statusEnt);
+  }));
+  // 1119：「看后台」按行上的企业来（不能跟上方下拉走——发布进度可能勾了「全部企业」）
+  box.querySelectorAll('[data-win-ent]').forEach((b) => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openWindow(b.dataset.winP, b.dataset.winEnt);
+  }));
+
+  // 最近失败 / 待处理（0921 起＝事件流 ∪ progress.json，不再只看断点）
+  // 为什么：断点文件的键是 企业:itemId:平台、后写覆盖前写——"失败后按同一 itemId 补发成功"
+  // 会把那次失败从 progress.json 里抹掉（0920 搜狐两篇 blocked→11:15 补发 done，页面查无此败）。
+  // 补发成功的行标「已补发」并压到清单尾部，**没解决的排前面**（别让一次成功把老的待处理项挤出窗口）。
+  const fails = s.recentFails || [];
+  const fw = document.getElementById('feedFailsWrap');
+  if (fails.length) {
+    fw.hidden = false;
+    const backN = fails.filter((x) => x.recovered).length;
+    const openN = fails.length - backN;
+    document.getElementById('feedFailsSummary').innerHTML =
+      `<span class="fails-badge">${fails.length}</span> 最近失败 / 待处理（未解决 ${openN}${backN ? ` · 已补发 ${backN}` : ''}，累计已成功 ${s.totalDone || 0} 篇）`;
+    document.getElementById('feedFails').innerHTML = fails.map((x) => {
+      const err = String(x.err || '');
+      const cls = x.recovered ? 'recovered' : (x.status === 'blocked' || x.status === 'needs-login' ? 'blocked' : 'failed');
+      const ico = x.recovered ? '✓' : (cls === 'blocked' ? '!' : '✕');
+      const statusTxt = itemMeta(x.status).txt;
+      const done = x.recovered
+        ? `<span class="j-done" title="${mnEsc('补发链接：' + (x.doneUrl || '未取到'))}">已补发成功${x.doneTs ? ' ' + fmtTime(x.doneTs) : ''}</span>` : '';
+      return `
+      <div class="job ${cls}">
+        <span class="j-ico">${ico}</span><span class="j-status">${statusTxt}</span>
+        <span class="j-title" title="${mnEsc(err)}">[${platName(x.platform)}] ${mnEsc(x.ent)}${x.title ? ' · ' + mnEsc(x.title) : ''}</span>
+        <span class="j-time">${fmtDateTime(x.ts)}</span>${done}
+        <span class="j-err" title="${mnEsc(err)}">${mnEsc(err.slice(0, 70))}</span>
+      </div>`;
+    }).join('');
+  } else { fw.hidden = true; }
+
+  document.getElementById('feedUpdated').textContent = (scoped ? '当前企业：' + requestedEnt + ' · ' : '全部企业 · ') + '更新于 ' + fmtTime(Date.now()) + '（有发布时 3 秒刷新，空闲 15 秒）';
+  // 有活动 → 让调用方加密轮询（自适应：跑批期间要秒级可见，闲着时别每 3 秒打服务）
+  return busyN > 0 || (live.locks || []).length > 0 || runs.some((r) => !r.finishedAt && (r.items || []).some((i) => i.status === 'running'));
+}
+// 0918 v6：「范围」自制胶囊弹层（原生 select 的选项列表换不了皮）——隐藏 input#feedRange 保留 value/change 契约，
+// 视觉对齐企业下拉（ent-dropdown / ent-item），选项居中、不带「当前」badge（0918 用户定）；点外部或 Esc 关闭。
+(function () {
+  const input = document.getElementById('feedRange');
+  const btn = document.getElementById('feedRangeBtn');
+  const list = document.getElementById('feedRangeList');
+  function sync() {
+    const cur = list.querySelector(`[data-value="${input.value}"]`);
+    btn.textContent = cur ? cur.dataset.label : input.value;
+    list.querySelectorAll('.ent-item').forEach((it) => {
+      it.classList.toggle('active', it.dataset.value === input.value);   // 选中态=主色+加粗，不再加 badge
+    });
+  }
+  function setOpen(show) {
+    list.classList.toggle('show', show);
+    btn.classList.toggle('open', show);
+    btn.setAttribute('aria-expanded', String(show));
+  }
+  btn.addEventListener('click', () => setOpen(!list.classList.contains('show')));
+  list.addEventListener('mousedown', (e) => {
+    const it = e.target.closest('.ent-item');
+    if (!it) return;
+    if (input.value !== it.dataset.value) {
+      input.value = it.dataset.value;
+      input.dispatchEvent(new Event('change'));   // 下游 renderFeed 的监听不变
+    }
+    sync(); setOpen(false);
+  });
+  document.addEventListener('mousedown', (e) => { if (!e.target.closest('.pill-dd')) setOpen(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
+  sync();
+})();
+document.getElementById('feedRange').addEventListener('change', () => { renderFeed(); });
+document.getElementById('feedAllEnt').addEventListener('change', () => { renderFeed(); });
+// 0918 用户反馈「批次列表只看到 2 个、还不全」→ 一键展开/收起全部（框内本来就滚动，滚动条已加粗到可见）。
+// 展开态记在 feedOpenRuns（重渲染保持），所以这里要同时改 DOM 与这个 Set。
+document.getElementById('feedExpandAll').addEventListener('click', () => {
+  document.querySelectorAll('#jobs .feed-run').forEach((r) => {
+    r.querySelector('.feed-items').removeAttribute('hidden');
+    feedOpenRuns.add(r.querySelector('.feed-head').dataset.run);
+  });
+});
+document.getElementById('feedCollapseAll').addEventListener('click', () => {
+  document.querySelectorAll('#jobs .feed-run').forEach((r) => {
+    r.querySelector('.feed-items').setAttribute('hidden', '');
+    feedOpenRuns.delete(r.querySelector('.feed-head').dataset.run);
+  });
+});
+let feedTimer = null;
+let feedPushTimer = null;
+let feedStream = null;
+let feedStreamOk = false;   // 只有服务端真的把流打开过才算；断了由 EventSource 自己重连，期间靠轮询
+// 1106：发布事件由 SSE 推下来即刷，轮询退成兜底。空闲周期 15s → 有流时 60s；
+// 没有流（服务未重启、连接数满、老浏览器）时节奏与改动前完全一致。
+function feedIdleMs() { return feedStreamOk ? 60000 : 15000; }
+function feedPushRefresh() {
+  clearTimeout(feedPushTimer);
+  feedPushTimer = setTimeout(() => { clearTimeout(feedTimer); feedLoop(); }, 300);
+}
+async function feedLoop() {
+  // 后台标签页不拉数据：Chrome 会节流定时器，但没必要每 15s 打一次 9876；回到前台由 visibilitychange 立即补一次。
+  if (document.hidden) { clearTimeout(feedTimer); feedTimer = setTimeout(feedLoop, 30000); return; }
+  let active = false;
+  try { active = await renderFeed(); } catch (e) { /* 网络抖动：下一轮再来 */ }
+  clearTimeout(feedTimer);
+  feedTimer = setTimeout(feedLoop, active ? 3000 : feedIdleMs());
+}
+function startFeedStream() {
+  if (typeof EventSource !== 'function' || feedStream) return;
+  try { feedStream = new EventSource('/api/publish/feed/stream'); }
+  catch (e) { feedStream = null; return; }
+  const up = () => { feedStreamOk = true; };
+  const down = () => { feedStreamOk = false; };   // 不主动 close：EventSource 会带 Last-Event-ID 重连补发
+  feedStream.addEventListener('open', up);
+  feedStream.addEventListener('hello', up);
+  feedStream.addEventListener('feed', () => { up(); feedPushRefresh(); });
+  feedStream.addEventListener('reset', () => { up(); feedPushRefresh(); });
+  feedStream.addEventListener('error', down);
+  feedStream.addEventListener('close', down);
+}
+
+// ===== 分区导航滚动高亮（0918 新增）=====
+{
+  // 0918 v5 修「滚轮跳转对不上、section 标题被吸顶头遮住」：scroll-margin-top 原来写死 128px，
+  // 但吸顶头是两行结构（品牌行 + 导航行），head-actions 一换行头就超过 128px。
+  // 改为量 .top 的**实际**高度 + 14px 余量，加载与 resize 时同步（CSS 里的 128px 只作 JS 未跑时的回退）。
+  const syncScrollMargin = () => {
+    const h = document.querySelector('.top').offsetHeight;
+    document.querySelectorAll('.section').forEach(s => { s.style.scrollMarginTop = (h + 14) + 'px'; });
+  };
+  window.addEventListener('resize', syncScrollMargin);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncScrollMargin);   // 字体装载会改头部行高
+  syncScrollMargin();
+  const pills = [...document.querySelectorAll('.nav-pill')];
+  const secs = pills.map(p => document.getElementById(p.dataset.sec)).filter(Boolean);
+  pills.forEach(p => p.addEventListener('click', (e) => {
+    e.preventDefault();
+    syncScrollMargin();   // 点击瞬间再量一次（窗口刚被拖过还没触发 resize 的边界情况）
+    const t = document.getElementById(p.dataset.sec);
+    if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }));
+  if (typeof IntersectionObserver === 'function') {
+    const io = new IntersectionObserver((ents) => {
+      for (const en of ents) {
+        if (en.isIntersecting) pills.forEach(p => p.classList.toggle('on', p.dataset.sec === en.target.id));
+      }
+    }, { rootMargin: '-30% 0px -60% 0px' });
+    secs.forEach(s => io.observe(s));
+  }
+}
+
+// ===== 0917 人工补发区：一次性建列表 + 事件接线（列表只建一次，可选项每 5s 随 render 刷新）=====
+buildManualPlats();
+syncManualPlats();
+{
+  const fileInput = document.getElementById('mnFile');
+  const drop = document.getElementById('mnDrop');
+  fileInput.addEventListener('change', () => mnPick(fileInput.files && fileInput.files[0]));
+  // 拖拽：preventDefault 必须同时挂在 dragover（否则浏览器直接打开文件、不会触发 drop）
+  ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', (e) => {
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) { fileInput.value = ''; mnPick(f); }
+  });
+  document.querySelectorAll('input[name="mnMode"]').forEach((r) => r.addEventListener('change', syncManualPlats));
+  document.getElementById('mnSubmit').addEventListener('click', mnSubmit);
+  const imgInput = document.getElementById('mnImgs');
+  imgInput.addEventListener('change', () => { mnPickImgs(imgInput.files); imgInput.value = ''; });   // 清 value：删过单张后再选同一张也能触发 change
+  document.getElementById('mnImgClear').addEventListener('click', () => {
+    mnImgFiles.forEach((it) => URL.revokeObjectURL(it.url));
+    mnImgFiles = [];
+    mnRenderImgs();
+  });
+  // 单张移除（事件委托：卡片是动态渲染的）
+  document.getElementById('mnImgGrid').addEventListener('click', (e) => {
+    const btn = e.target.closest('.m-imgrm');
+    if (!btn) return;
+    const removed = mnImgFiles.splice(Number(btn.dataset.i), 1)[0];
+    if (removed) URL.revokeObjectURL(removed.url);
+    mnRenderImgs();
+  });
+}
+
+renderCapLine();
+loadEnts().then(() => { render(); feedLoop(); startFeedStream(); });
+// 授权卡片仍按 5s 轮询（原行为不变）；发布看板走 feedLoop 的自适应节奏（有发布 3s / 空闲 15s）
+setInterval(() => { if (!document.hidden) render(); }, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); renderFeed(); } });
+
+// 版本号显示（0907 增量更新包机制:VERSION.json 随更新包更新）
+// 0918：原来只在加载时读一次——升号后徽标不动，看着就像「版本号不更新了」（用户 0918 报的就是它）。
+// 现改为：加载 + 窗口重新聚焦 + 每 5 分钟 各取一次；用 ?brief=1 只换 version/date 两个字段
+// （默认接口会连 80+ KB 的 changes 变更日志一起返回）。
+function loadVer() {
+  api('/api/version?brief=1').then(v => {
+    if (v && v.version) {
+      const b = document.getElementById('verBadge');
+      if (b) b.textContent = 'v4 · API · ' + v.version;
+      const fv = document.getElementById('footVer');
+      if (fv) fv.textContent = '版本 ' + v.version + (v.date ? '（' + v.date + '）' : '');
+      if (v.date) { const s = document.querySelector('.brand .sub'); if (s) s.title = '更新包 ' + v.version + '（' + v.date + '）'; }
+    }
+  }).catch(() => {});
+}
+loadVer();
+setInterval(loadVer, 5 * 60 * 1000);
+window.addEventListener('focus', loadVer);
+// ===== 1023 交付底账（/api/delivery）：一入口看当天「计划/执行/核验/交付」 =====
+// 不进 5s 轮询：底账要读客户机裸仓（git show），只在进页面、点刷新、换日期时各拉一次。
+const dlEsc = mnEsc;   // 1112：与人工补发/看板共用同一套转义，别再留第二份
+function dlCell(lbl, v, planned) {
+  // 1028：没有计划 ≠ 没有执行。以前 planned=null 直接把 done 也藏了，示例企业A 17 篇实际发布在底账里只剩「—」。
+  if (planned == null) {
+    const has = typeof v === 'number' && v > 0;
+    return `<span><i>${lbl}</i><b class="${has ? 'unknown' : ''}"${has ? ' title="没读到计划，只显示已执行数"' : ''}>${has ? v + '/—' : '—'}</b></span>`;
+  }
+  return `<span><i>${lbl}</i><b class="${v < planned ? 'short' : ''}">${v}/${planned}</b></span>`;
+}
+function dlRow(c) {
+  const s = c.summary || {};
+  const social = s.social || {}, geo = s.geo || {}, website = s.website || {}, media = s.media || {}, docsObj = s.docs || {};
+  const st = { complete: '完成', partial: '待补', blocked: '阻塞', skipped: '停摆', 'not-started': '无记录', remote: '远程实例' }[c.status] || c.status;
+  const isRemote = !!(c.control && c.control.mode === 'openchamber-remote');
+  const ctlTag = isRemote ? `<span class="dl-ctl" title="该机器的发布批次状态在公司机不判定，请到 OpenChamber 远程实例核验">🌐 ${mnEsc((c.control.instance && c.control.instance.label) || (c.machine || '外部机'))} · 远程实例</span>` : '';
+  const docs = [];
+  if ((docsObj.result || []).length) docs.push('结果');
+  if ((docsObj.links || []).length || docsObj.linksInline) docs.push('链接');
+  if ((docsObj.mediaMap || []).length) docs.push('映射');
+  const anomIcon = (sv) => sv === 'block' ? '⛔' : sv === 'partial' ? '⚠' : sv === 'skipped' ? '⏸' : 'ℹ';
+  const anoms = (c.anomalies || []).map((a) => `<div class="dl-anom ${safeCls(a.severity)}"><span class="a-tag">${anomIcon(a.severity)}</span><span class="a-code">${dlEsc(a.code)}</span><span>${dlEsc(a.message)}</span></div>`).join('');
+  const hb = ((s.client && s.client.heartbeats) || []).map((h) => `${h.machine}/${h.lane} ${h.ageMin}分`).join('；');
+  const cb = ((s.client && s.client.batches) || []).map((b) => `${b.batch} ${b.done}/${b.planned}${b.hasResult ? '' : '（无收尾行）'}`).join('；');
+  const items = c.items || {};
+  const groups = [
+    ['草稿待群发', items.draft],
+    ['未执行', items.missing],
+    ['失败', items.failed],
+    ['无对外链接', items.noLink],
+    ['计划外补发', items.unplanned],
+    ['近7天未了结', c.carryover]
+  ].filter(([, arr]) => Array.isArray(arr) && arr.length);
+  const fmtItem = (x) => {
+    if (typeof x === 'string') return x;
+    if (!x) return '';
+    const parts = [];
+    if (x.key) parts.push(x.key);
+    if (x.title) parts.push(x.title);
+    if (x.status) parts.push('[' + x.status + ']');
+    if (x.err) parts.push(String(x.err).slice(0, 80));
+    if (x.ts) parts.push(fmtDateTime(x.ts));
+    return parts.join(' · ');
+  };
+  const details = groups.length ? `<details class="dl-items"><summary>明细（${groups.map(([l, a]) => l + ' ' + a.length).join(' · ')}）</summary>${groups.map(([l, a]) =>
+    `<div class="dl-item"><b>${l} ${a.length}</b></div>` + a.slice(0, 10).map((x) => `<div class="dl-item">${dlEsc(fmtItem(x))}</div>`).join('') + (a.length > 10 ? `<div class="dl-item">… 还有 ${a.length - 10} 条（完整清单见每日结果/CLI）</div>` : '')
+  ).join('')}</details>` : '';
+  return `<div class="dl-row ${safeCls(c.status)}">
+    <div class="dl-head"><span class="dl-dot"></span><span class="dl-name">${dlEsc(c.enterprise)}</span>
+      <span class="dl-run" title="${dlEsc(Object.entries(social.byPlatform || {}).map(([p, v]) => platName(p) + '：' + (v.runBy === 'client' ? '外部机' : '公司机')).join('；'))}">${c.socialRunBy === 'mixed' ? '公司机 + 外部机 ' + dlEsc(c.machine || '?') : c.socialRunBy === 'client' ? '外部机 ' + dlEsc(c.machine || '?') : '公司机'}</span>
+      ${ctlTag}<span class="dl-state">${dlEsc(st)}</span></div>
+    <div class="dl-cells">
+      ${dlCell('平台发布', social.done, social.planned)}
+      ${dlCell('GEO回填', geo.backfilled, geo.planned)}
+      ${dlCell('官网', website.published, website.planned)}
+      ${dlCell('媒体单', media.accepted, media.planned)}
+    </div>
+    <div class="dl-meta"><span>交付物：${docs.length ? docs.join('·') : '—'}</span>
+      ${cb ? `<span>${isRemote ? '回传批次痕迹（非状态判据）' : '客户机批次'}：${dlEsc(cb)}</span>` : ''}
+      ${social.draft ? `<span>草稿待群发 ${social.draft}</span>` : ''}
+      ${s.client && s.client.receipts && s.client.receipts.acked ? `<span>回执已结案 ${s.client.receipts.acked}</span>` : ''}
+      ${hb ? `<span>${isRemote ? '通道心跳痕迹（非状态判据）' : '心跳'}：${dlEsc(hb)}</span>` : ''}</div>
+    ${details}
+    ${anoms ? `<div class="dl-anoms">${anoms}</div>` : ''}
+  </div>`;
+}
+// 1112：远程实例状态条。数据来自 /api/delivery 的 report.remote（与底账同一份快照，不另起轮询）；
+// 「探活」才单独 POST /api/remote-instances/probe 刷 relay /health 并回显。
+const RI_STATUS_TXT = { ok: '在线', error: '不可达', unverified: '未核验', online: '在线', offline: '离线' };
+function renderRemoteBlock(remote) {
+  const box = document.getElementById('dlRemote');
+  if (!box) return;
+  if (!remote || remote.mode !== 'openchamber-remote') {
+    box.className = 'dl-remote legacy';
+    box.innerHTML = `<div class="ri-title"><span class="ri-dot"></span>远程实例</div>`
+      + `<span class="ri-note">未读到 1112 远程实例策略：可能是发布中心仍在跑旧进程（改管线代码后需重启 9876），也可能是策略正本退回 legacy-return。底账按当前数据展示，不猜状态。</span>`;
+    return;
+  }
+  const relay = remote.relay || {};
+  const rs = safeCls(relay.status) || 'unverified';
+  const chips = (remote.instances || []).map((x) => {
+    const s = safeCls(x.status) || 'unverified';
+    return `<span class="ri-chip" title="${mnEsc(x.note || '')}">${mnEsc(x.label || x.machine)}<span class="ri-s ${s}">${RI_STATUS_TXT[s] || s}</span></span>`;
+  }).join('') || '<span class="ri-chip">策略里没有登记实例</span>';
+  const errs = (remote.errors || []).length ? `<div class="ri-note">⚠ ${mnEsc(remote.errors.join('；'))}</div>` : '';
+  const alignWarn = relay.aligned === false
+    ? `<div class="ri-note" style="color:var(--bad);font-weight:600">⚠ ${mnEsc(relay.alignmentWarning || '公司机与外部机连的不是同一台 relay，远程实例互相看不见')}（公司机 ${mnEsc(relay.url || '—')} ／ 外部机 ${mnEsc(relay.externalUrl || '—')}）</div>` : '';
+  box.className = 'dl-remote';
+  box.innerHTML = `<div class="ri-title"><span class="ri-dot ${rs}"></span>远程实例 · ${RI_STATUS_TXT[rs] || rs}</div>`
+    + `<span class="ri-relay">${mnEsc(relay.url || 'relay 未配置')}</span>`
+    + `<div class="ri-chips">${chips}</div>`
+    + `<button class="secondary" id="riProbe" style="padding:4px 10px;font-size:11.5px" title="刷新 relay /health 与各实例在线位">探活</button>`
+    + `<div class="ri-note">${mnEsc(relay.note || '')}${relay.checkedAt ? ' · 上次探活 ' + mnEsc(fmtTime(Date.parse(relay.checkedAt))) : ''}｜状态在公司机 OpenChamber 远程实例里核验，本条只是 relay 与实例在线位</div>`
+    + alignWarn + errs;
+}
+document.getElementById('dlRemote').addEventListener('click', async (e) => {
+  const btn = e.target.closest('#riProbe');
+  if (!btn) return;
+  btn.disabled = true; btn.textContent = '探活中…';
+  const r = await api('/api/remote-instances/probe', { method: 'POST' });
+  if (r && r.summary) { renderRemoteBlock(r.summary); if (!r.ok) toast('relay 探活未通过：' + (r.error || '未知'), 'err', 5000); }
+  else { btn.disabled = false; btn.textContent = '探活'; toast('探活接口读不到：' + ((r && r.error) || '未知'), 'err'); }
+});
+let dlBusy = false, dlSequence = 0;
+async function renderDelivery(quiet) {
+  const sequence = ++dlSequence;
+  if (dlBusy) return;   // 1112：旧 dlQueued 布尔排队会丢中间态；改用 sequence 判最新意图（见 finally）
+  dlBusy = true;
+  try {
+    const box = document.getElementById('dlRows');
+    const stamp = document.getElementById('dlUpdated');
+    const date = document.getElementById('dlDate').value;
+    if (!quiet) stamp.textContent = '读取中…';
+    const r = await api('/api/delivery' + (date ? '?date=' + encodeURIComponent(date) : ''));
+    if (sequence !== dlSequence || date !== document.getElementById('dlDate').value) return;
+    const warnBox = document.getElementById('dlWarn');
+    const sub = document.getElementById('dlSub');
+    if (r.error) {
+      renderRemoteBlock(r.remote || null);
+      stamp.textContent = '读取失败';
+      if (warnBox) { warnBox.className = 'banner show warn'; warnBox.textContent = '⚠ 底账读不到：' + r.error; }
+      document.getElementById('dlStats').innerHTML = '';
+      if (sub) sub.textContent = '';
+      box.innerHTML = `<div class="empty">— 底账读不到：${dlEsc(r.error)} —</div>`;
+      return;
+    }
+    // 1023 节的硬约束：数据源读不到必须显示「底账读不到」，绝不能渲染成绿色完成。
+    // 这两个字段以前后端一直返回、页面一直没用；今天 sourceErrors 为空只是碰巧。
+    const srcWarn = [].concat(Array.isArray(r.sourceErrors) ? r.sourceErrors : [], Array.isArray(r.onboardingErrors) ? r.onboardingErrors : []);
+    if (warnBox) {
+      if (srcWarn.length) {
+        warnBox.className = 'banner show warn';
+        warnBox.textContent = '⚠ 底账数据源有问题（' + srcWarn.length + '）：' + srcWarn.slice(0, 3).map((x) => String(x)).join('；') + (srcWarn.length > 3 ? ' …' : '');
+      } else { warnBox.className = 'banner'; warnBox.textContent = ''; }
+    }
+    renderRemoteBlock(r.remote);
+    const t = r.totals || {};
+    const genMs = Date.parse(r.generatedAt);
+    stamp.textContent = `${r.date} · 生成 ${Number.isFinite(genMs) ? fmtTime(genMs) : '—'}`;
+    document.getElementById('dlStats').innerHTML = `
+    <div class="stat green"><div class="s-ico">${I.check}</div><div><div class="s-num">${t.complete || 0}</div><div class="s-lbl">完成</div></div></div>
+    <div class="stat amber"><div class="s-ico">${I.alertTriangle}</div><div><div class="s-num">${t.partial || 0}</div><div class="s-lbl">待补</div></div></div>
+    <div class="stat red"><div class="s-ico">${I.x}</div><div><div class="s-num">${t.blocked || 0}</div><div class="s-lbl">阻塞</div></div></div>
+    <div class="stat blue"><div class="s-ico">${I.radioTower}</div><div><div class="s-num">${(r.remote && r.remote.instances || []).length}</div><div class="s-lbl">远程实例</div></div></div>
+    <div class="stat violet"><div class="s-ico">${I.listChecks}</div><div><div class="s-num">${t.customers || 0}</div><div class="s-lbl">当天在册客户</div></div></div>`;
+    if (sub) sub.textContent = [
+      t.remote ? '需到远程实例核验 ' + t.remote : '',
+      t.notStarted ? '无记录 ' + t.notStarted : '',
+      t.skipped ? '停摆 ' + t.skipped : '',
+      t.warnings ? '提醒 ' + t.warnings : ''
+    ].filter(Boolean).join(' · ');
+    box.innerHTML = (r.customers || []).map(dlRow).join('') || '<div class="empty">— 当天没有在册客户（先查 publish-pipeline/customers/ 接入清单） —</div>';
+  } finally {
+    dlBusy = false;
+    // 1112：期间又有人换了日期/点了刷新 ⇒ 只补最后一次，不把中间态补成一串过期渲染。
+    if (sequence !== dlSequence) await renderDelivery(true);
+  }
+}
+{
+  const dlDate = document.getElementById('dlDate');
+  const nowD = new Date();
+  dlDate.value = nowD.getFullYear() + '-' + String(nowD.getMonth() + 1).padStart(2, '0') + '-' + String(nowD.getDate()).padStart(2, '0');
+  dlDate.addEventListener('change', () => renderDelivery());
+  document.getElementById('dlRefresh').addEventListener('click', () => renderDelivery());
+  renderRemoteBlock(null);   // 首次加载先给一个占位，等底账回来再填
+  renderDelivery();
+  // 1026 起底账自动刷新，1112 保留：底账要读裸仓与产物目录，所以仍不进 5s 轮询；
+  // 只在「交付底账」区进入视野时每 60s 静默补拉一次，窗口重新聚焦/切回前台时也补一次
+  // （手动「刷新」与换日期仍是立即重拉）。远程实例状态随同一份底账快照一起回来，不另起轮询。
+  const dlInView = () => {
+    const sec = document.getElementById('sec-delivery');
+    if (!sec) return false;
+    const r = sec.getBoundingClientRect();
+    return r.top < window.innerHeight && r.bottom > 0;
+  };
+  const dlAutoRefresh = () => { if (!document.hidden && dlInView()) renderDelivery(true); };
+  setInterval(dlAutoRefresh, 60 * 1000);
+  window.addEventListener('focus', dlAutoRefresh);
+  document.addEventListener('visibilitychange', dlAutoRefresh);
+  // 刚滚到这一区时也补一次（否则要等下一个 60s 才看到新数）
+  let dlWasInView = false;
+  if (typeof IntersectionObserver === 'function') {
+    new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (e.isIntersecting && !dlWasInView) renderDelivery(true);
+        dlWasInView = e.isIntersecting;
+      }
+    }).observe(document.getElementById('sec-delivery'));
+  }
+}
+</script>
+</body>
+</html>

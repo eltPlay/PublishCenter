@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "updated": "2026-12-14",
+  "purpose": "公开快照的显式排除清单与 PII 分级。导出后必须跑 publish-pipeline/scripts/check_public_snapshot_pii.js --root <导出目录>；红了不传。",
+  "publicSnapshot": {
+    "forbiddenAlways": [
+      "publish-pipeline/hub/",
+      "publish-pipeline/progress",
+      "publish-pipeline/input/",
+      "publish-pipeline/out/",
+      "publish-pipeline/profiles/",
+      "publish-pipeline/auth-state/",
+      "publish-pipeline/secrets/",
+      "publish-pipeline/update-packages/",
+      "publish-pipeline/customers/",
+      "publish-pipeline/research/wechatsync/",
+      ".workbuddy/memory/",
+      ".workbuddy/qoder-cn-backup/",
+      ".workbuddy/skills/geo-article-publish/references/",
+      ".workbuddy/skills/geo-article-publish/.state/",
+      "产物库/",
+      "知识库/",
+      "企业配图/",
+      "_archive/",
+      "临时文件/",
+      "发布更新包/",
+      "导出整体包/",
+      "runtime/",
+      "chrome-win64/",
+      "node_modules/",
+      "cookies*.json",
+      "credentials*.json",
+      "cred*.json"
+    ],
+    "allowRuntime": [
+      "runtime/selfcheck.js",
+      "runtime/setup-env.ps1"
+    ],
+    "note": "runtime/ 默认排除，两个自检脚本例外；publish-pipeline/hub/ 按用户 1214 决定不进入公开快照。"
+  },
+  "classify": {
+    "record": [
+      ".workbuddy/memory/",
+      ".workbuddy/qoder-cn-backup/",
+      "产物库/文档/_归档/",
+      "产物库/文档/Agent记忆库",
+      "产物库/文档/Agent记忆库-归档-",
+      "CHANGELOG.md"
+    ],
+    "customer": [
+      "知识库/",
+      "产物库/",
+      "企业配图/",
+      ".workbuddy/skills/geo-article-publish/references/",
+      "规范/示例企业B-口径与官媒任务.md",
+      "规范/示例企业A官网发文流程.md",
+      "publish-pipeline/customers/",
+      "publish-pipeline/sites/"
+    ],
+    "business": []
+  },
+  "phoneRegex": "(?<!\\d)1[3-9]\\d{9}(?!\\d)",
+  "allowPhones": [
+    "13812345678",
+    "13900000000"
+  ],
+  "allowPhoneNote": "13812345678 是 test-platform-rules.mjs 的红绿夹具；13900000000 是 check_public_snapshot_pii.js --selftest 的假号。只允许这两个字面量，新增测试夹具请复用或显式登记。",
+  "accountsPointer": "publish-pipeline/secrets/backend_accounts.json"
+}

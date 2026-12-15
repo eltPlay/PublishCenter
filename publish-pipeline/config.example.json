@@ -1,0 +1,147 @@
+{
+  "portBand": 0,
+  "chromePath": "chrome-win64/chrome.exe",
+  "nodePath": "runtime/node/node.exe",
+  "browser": "chrome-win64/chrome.exe",
+  "headless": true,
+  "credentialsFile": "credentials.json",
+  "platforms": {
+    "toutiao": {
+      "loginUrl": "https://mp.toutiao.com/profile_v4/index",
+      "publishUrl": "https://mp.toutiao.com/profile_v4/graphic/publish",
+      "homeUrl": "https://mp.toutiao.com/",
+      "loginCheckSelector": "[class*=user-info] [class*=name], [class*=nickname], img[class*=avatar]",
+      "loginTimeoutSec": 300
+    },
+    "baijiahao": {
+      "loginUrl": "https://baijiahao.baidu.com/builder/theme/bjh/login",
+      "publishUrl": "https://baijiahao.baidu.com/builder/rc/edit?type=news&is_from_cms=1",
+      "homeUrl": "https://baijiahao.baidu.com/",
+      "loginCheckSelector": "img[class*=avatar], [class*=user-info] [class*=name], [class*=nickname]",
+      "loginTimeoutSec": 300
+    },
+    "sohu": {
+      "loginUrl": "https://mp.sohu.com/mpfe/v4/login",
+      "publishUrl": "https://mp.sohu.com/mpfe/v4/contentManagement/news/addarticle?contentStatus=1",
+      "homeUrl": "https://mp.sohu.com/",
+      "loginCheckSelector": ".user-name, .userInfo, .avatar, [class*=avatar]",
+      "loginTimeoutSec": 300
+    },
+    "zhihu": {
+      "loginUrl": "https://www.zhihu.com/signin",
+      "publishUrl": "https://zhuanlan.zhihu.com/write",
+      "homeUrl": "https://www.zhihu.com/",
+      "loginCheckSelector": "img[class*=Avatar], button[aria-label*=\"我的\"]",
+      "loginTimeoutSec": 300
+    },
+    "csdn": {
+      "loginUrl": "https://passport.csdn.net/login",
+      "publishUrl": "https://mp.csdn.net/mp_blog/creation/editor",
+      "homeUrl": "https://www.csdn.net/",
+      "loginCheckSelector": "img[class*=avatar], [class*=user-info]",
+      "loginTimeoutSec": 300
+    },
+    "weixin": {
+      "loginUrl": "https://mp.weixin.qq.com/",
+      "publishUrl": "https://mp.weixin.qq.com/cgi-bin/appmsg?t=media/appmsg_edit_v2&action=edit&isNew=1&type=77&lang=zh_CN",
+      "homeUrl": "https://mp.weixin.qq.com/cgi-bin/home?t=home&lang=zh_CN",
+      "loginCheckSelector": ".weui-desktop_name",
+      "loginTimeoutSec": 300
+    },
+    "netease": {
+      "loginUrl": "https://mp.163.com/login.html",
+      "publishUrl": "https://mp.163.com/main.html#/wm/article/editor",
+      "homeUrl": "https://mp.163.com/",
+      "loginCheckSelector": "[class*=avatar], [class*=user], [class*=nickname]",
+      "loginTimeoutSec": 300
+    },
+    "xiaohongshu": {
+      "loginUrl": "https://creator.xiaohongshu.com/",
+      "publishUrl": "https://creator.xiaohongshu.com/publish/publish",
+      "homeUrl": "https://creator.xiaohongshu.com/",
+      "loginCheckSelector": "[class*=avatar], [class*=user], img[class*=avatar]",
+      "loginTimeoutSec": 300,
+      "headless": false
+    },
+    "shunqi": {
+      "loginUrl": "https://cp.11467.com/home/login/index",
+      "publishUrl": "https://cp.11467.com/home/index",
+      "homeUrl": "https://cp.11467.com/home/personal/index",
+      "loginCheckSelector": "[class*=user], [class*=member], [class*=nick], [class*=avatar]",
+      "loginTimeoutSec": 300,
+      "articleGapSecMin": 30,
+      "articleGapSecMax": 60,
+      "noRepublishBlocked": true,
+      "quotaDeferrable": true
+    },
+    "bilibili": {
+      "loginUrl": "https://member.bilibili.com/platform/upload-text",
+      "publishUrl": "https://member.bilibili.com/platform/upload-text",
+      "homeUrl": "https://member.bilibili.com/platform/upload-text",
+      "loginCheckSelector": "[class*=avatar], [class*=nickname], [class*=user-name]",
+      "loginTimeoutSec": 300
+    },
+    "weibo": {
+      "loginUrl": "https://weibo.com/login.php",
+      "publishUrl": "https://weibo.com/",
+      "homeUrl": "https://weibo.com/",
+      "loginCheckSelector": "img[class*=avatar], [class*=user], [class*=head]",
+      "loginTimeoutSec": 300
+    },
+    "kuaishou": {
+      "loginUrl": "https://cp.kuaishou.com/",
+      "publishUrl": "https://cp.kuaishou.com/article/publish/video?tabType=2",
+      "homeUrl": "https://cp.kuaishou.com/article/manage/video",
+      "loginCheckSelector": "img[class*=avatar], [class*=user], [class*=nick]",
+      "loginTimeoutSec": 300,
+      "headless": false
+    },
+    "douyin": {
+      "loginUrl": "https://creator.douyin.com/",
+      "publishUrl": "https://creator.douyin.com/creator-micro/content/upload?default-tab=3",
+      "homeUrl": "https://creator.douyin.com/creator-micro/home",
+      "loginCheckSelector": "img[class*=avatar], [class*=user], [class*=nick]",
+      "loginTimeoutSec": 300,
+      "headless": false
+    },
+    "yidian": {
+      "loginUrl": "https://mp.yidianzixun.com/",
+      "publishUrl": "https://mp.yidianzixun.com/#/Writing/articleEditor",
+      "homeUrl": "https://mp.yidianzixun.com/",
+      "loginCheckSelector": "#__never_match__",
+      "loginTimeoutSec": 300
+    },
+    "channels": {
+      "loginUrl": "https://channels.weixin.qq.com/",
+      "publishUrl": "https://channels.weixin.qq.com/platform/post/finderNewLifeCreate",
+      "homeUrl": "https://channels.weixin.qq.com/platform",
+      "loginCheckSelector": "img[class*=avatar], [class*=user], [class*=nick]",
+      "loginTimeoutSec": 300,
+      "headless": false
+    }
+  },
+  "behavior": {
+    "actionDelayMinMs": 8000,
+    "actionDelayMaxMs": 15000,
+    "humanTypeCharsPerBurst": 4,
+    "humanTypeKeyMinMs": 60,
+    "humanTypeKeyMaxMs": 150,
+    "humanTypeBurstGapMinMs": 300,
+    "humanTypeBurstGapMaxMs": 900,
+    "bodyStayMinMs": 3000,
+    "bodyStayMaxMs": 6000,
+    "articleGapMinMin": 1,
+    "articleGapMaxMin": 2,
+    "maxRetries": 2,
+    "itemTimeoutMs": 900000,
+    "lockStaleMs": 600000,
+    "publishWindowHours": 14
+  },
+  "idleCloseMin": 30,
+  "idleCheckMin": 10,
+  "idleBlankAfterMin": 180,
+  "idleCdpWarnRounds": 3,
+  "recycleDefault": true,
+  "recycleDisabledEnterprises": [],
+  "_note": "复制为 config.json 后按本机环境修改路径；不要提交 config.json、credentials.json。"
+}

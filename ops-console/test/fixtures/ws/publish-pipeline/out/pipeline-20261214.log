@@ -1,0 +1,5 @@
+[07:00:00] [pipeline] 开工
+[07:10:00] [pipeline] 对外链接: https://example.com/news/1.asp?pv_exp=123&pv_sig=SHOULD_NOT_LEAK&keep=1
+[07:10:01] [pipeline] Cookie: session=SHOULD_NOT_LEAK
+[07:10:02] [pipeline] Authorization: Bearer SHOULD_NOT_LEAK
+[07:20:00] [pipeline] 完成。成功 1 篇

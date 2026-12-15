@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "updatedAt": "2026-12-01T00:00:00+08:00",
+  "note": "SECRET-NOTE-DO-NOT-EXPOSE",
+  "enterprise": "测试企业",
+  "accounts": {
+    "账号甲": { "product": 20, "news": 10 },
+    "账号乙": { "product": 20, "news": 10, "paused": true, "pausedReason": "SECRET-PHONE 13900000000" }
+  }
+}

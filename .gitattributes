@@ -1,0 +1,4 @@
+# The task-claim regression explicitly requires UTF-8/LF sources on every platform.
+publish-pipeline/lib/task-claim.js text eol=lf
+publish-pipeline/scripts/task_claim.js text eol=lf
+publish-pipeline/scripts/test-task-claim.js text eol=lf

@@ -1,0 +1,20 @@
+{
+  "_note": "fixture 日台账",
+  "updatedAt": "2026-12-14T03:00:00.000Z",
+  "runs": [
+    {
+      "date": "2026-12-13",
+      "customer": "all",
+      "status": "complete",
+      "note": "昨日完成；Cookie: REDACTED",
+      "at": "2026/12/13 07:28:41"
+    },
+    {
+      "date": "2026-12-14",
+      "customer": "all",
+      "status": "complete",
+      "note": "今日主台账完成",
+      "at": "2026/12/14 07:30:00"
+    }
+  ]
+}

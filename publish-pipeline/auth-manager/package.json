@@ -1,0 +1,28 @@
+{
+  "name": "workbuddy-platform-auth-center",
+  "version": "1.0.0",
+  "description": "发布中心（原 WorkBuddy 平台授权中心 / 发布中枢 PubHub，auth-manager）—— 多平台登录态统一授权 + 发布进度看板 + 人工补发。跨 Agent 共用（WorkBuddy / Trae / ZCode / Codex / Qoder）：各平台（百家号/知乎/CSDN/搜狐/公众号/微博/B站专栏/网易号/一点号/视频号等，现役 15 平台）登录态授权给本地浏览器，发文一律走 index.js。多企业、多账号、跨电脑可迁移。",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "open": "node ../scripts/open-auth-center.js",
+    "migrate:export": "node scripts/migrate-export.js",
+    "migrate:import": "node scripts/migrate-import.js"
+  },
+  "author": "WorkBuddy",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "playwright": "1.62.1"
+  },
+  "optionalDependencies": {
+    "adm-zip": "^0.5.16"
+  },
+  "comments": {
+    "why_no_node_modules": "WorkBuddy 内置 Node + playwright 模块（binary 版），通常无需 npm install；若目标电脑未安装 playwright，运行 `npm install` 即可。",
+    "platforms_supported": ["Win10+ x64"],
+    "browser_required": "Edge（推荐，已自带 Win10+） 或 Chrome for Testing 或系统 PATH 上的 chromium"
+  }
+}

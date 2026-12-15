@@ -1,0 +1,19 @@
+{
+  "_note": "示例企业B批次 fixture",
+  "used": [
+    {
+      "batch": 2,
+      "date": "2026-09-12",
+      "docx": "示例企业B-第02批.docx",
+      "articles": 25,
+      "orders": "296-320"
+    },
+    {
+      "batch": 1,
+      "date": "2026-09-11",
+      "docx": "示例企业B-第01批.docx",
+      "articles": 25,
+      "orders": ""
+    }
+  ]
+}

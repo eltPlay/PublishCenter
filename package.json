@@ -1,0 +1,13 @@
+{
+  "name": "publish-center-public-snapshot",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Offline core tests for the PublishCenter public portfolio snapshot",
+  "scripts": {
+    "test:core": "node publish-pipeline/scripts/test-core.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "publish-center-ops-console",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "发布中心公司机只读状态台（第一阶段：不接数据库、不写入、不碰发布链路）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "check": "node server.js --check",
+    "test": "node --test test/parsers.test.js test/auth-manager.test.js test/server.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

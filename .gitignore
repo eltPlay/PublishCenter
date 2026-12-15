@@ -1,0 +1,46 @@
+# 依赖与构建产物
+node_modules/
+dist/
+build/
+*.tsbuildinfo
+
+# 本地配置与凭据（只提交 *.example.json）
+config.json
+credentials.json
+cred*.json
+cookies*.json
+*account*.json
+!*.example.json
+!*example*.json
+auth-state/
+profiles/
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+*.crt
+*.jks
+
+# 运行状态、批次输入与输出
+output/
+out/
+input/
+*.log
+*.log.*
+progress.json
+*-ledger.json
+*-log.json
+*.sqlite
+*.db
+
+# 编辑器与系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+__pycache__/
+*.pyc
+*.pyo

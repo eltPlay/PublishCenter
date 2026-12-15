@@ -1,0 +1,6 @@
+{
+  "version": "2026.12.08.0007",
+  "date": "2026-12-08",
+  "releaseTool": "版本号与 CHANGELOG 由 publish-pipeline/scripts/gen_release.py 从 git 历史派生（1013 起）；收尾＝runtime\\python\\python.exe publish-pipeline\\scripts\\wrapup.py；发版冻结＝release_pipeline.py（tag 为准，包内 VERSION.json 取自 tag）。别手改本文件的 version/date：机器算比人记可靠（0911-0912 两次手改都漂过）。校验＝gen_release.py --check（selfcheck 1c 接线）。 发版冻结版本；tag=release-2026.12.08.0007。",
+  "requires": "目标机需已完成一次性部署：工作空间同路径(D:/path/to/workspace) + 可用 node/playwright（整体包部署机=内置 runtime/；V2 老机=系统 node + publish-pipeline 下 playwright@1.62.1，见 AGENTS.md 恢复清单）"
+}
